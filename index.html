@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d4836"><meta name="description" content="Delivery job cost and profit tracker for independent couriers.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><title>Delivery Profit Tracker</title>
+<style>
+:root{--g:#0d4836;--g2:#147753;--gold:#f6bd45;--bg:#f1f6f2;--card:#fff;--ink:#193229;--muted:#65756e;--line:#dce7e0;--red:#a53b32;--green:#13734f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#0d4836,#16835e);color:#fff;padding:20px 16px 24px;border-radius:0 0 23px 23px}
+.wrap{max-width:760px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:#ffffff20;display:grid;place-items:center;font-size:26px}
+h1{font-size:22px;margin:0;font-weight:850}.sub{font-size:12px;color:#d8eee4;margin-top:3px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 12px 2px;max-width:760px;margin:auto}
+nav button{white-space:nowrap;background:#e6efe9;color:#315246;padding:9px 12px;border-radius:999px;font-size:12px}
+nav button.active{background:var(--g);color:#fff}
+main{padding:12px;max-width:760px;margin:auto}.view{display:none}.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:15px;margin-bottom:12px;box-shadow:0 3px 12px #123e2b08}
+h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:block;font-size:12px;font-weight:750;color:#46584f;margin:0 0 5px}
+input,select{width:100%;min-width:0;padding:11px;border:1px solid #cbd9d1;border-radius:11px;background:#fff;color:var(--ink);font:inherit}
+input:focus,select:focus{outline:2px solid #16835e33;border-color:var(--g2)}
+.field{margin-bottom:10px}.btn{border:0;border-radius:11px;padding:12px 13px;font:750 13px system-ui;cursor:pointer}
+.primary{background:var(--g);color:#fff}.secondary{background:#e8f2ec;color:var(--g)}.gold{background:var(--gold);color:#3d3216}.danger{background:#fae9e7;color:var(--red)}.full{width:100%}
+.metric{background:#f2f7f3;border-radius:13px;padding:11px}.metric .k{font-size:11px;color:var(--muted)}.metric .v{font-size:20px;font-weight:850;margin-top:3px;font-variant-numeric:tabular-nums}
+.hero{background:var(--g);color:white;border-radius:17px;padding:16px;margin-bottom:12px}.hero .metric{background:#ffffff18}.hero .k{color:#d4e9df}.hero .v{color:white}
+.pill{display:inline-block;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#e7f3eb;color:var(--green)}
+.warn{background:#fff6df;color:#765315;border:1px solid #f2d78b;padding:10px;border-radius:11px;font-size:12px;margin:8px 0}
+.good{color:var(--green)}.bad{color:var(--red)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.job{padding:11px 0;border-bottom:1px solid var(--line)}.job:last-child{border-bottom:0}
+.small{font-size:11px;color:var(--muted)}.tabsnote{font-size:12px;color:var(--muted);line-height:1.5}
+@media(max-width:420px){.grid3{grid-template-columns:1fr 1fr}.metric .v{font-size:18px}}
+</style></head>
+<body>
+<header><div class="wrap brand"><div class="logo">📊</div><div><h1>Delivery Profit Tracker</h1><div class="sub">Know your real earnings, not just your payout.</div></div></div></header>
+<nav>
+<button class="active" data-view="calc">Job calculator</button><button data-view="stack">Route & stacking</button><button data-view="log">Job history</button><button data-view="reports">Reports</button><button data-view="settings">Vehicle & rates</button>
+</nav>
+<main>
+<section id="calc" class="view active">
+ <div class="hero"><div class="grid"><div class="metric"><div class="k">Estimated net profit</div><div class="v" id="heroProfit">RM 0.00</div></div><div class="metric"><div class="k">Net per round-trip km</div><div class="v" id="heroPerKm">RM 0.00</div></div></div></div>
+ <div class="card">
+  <h2>1. Job payout</h2>
+  <div class="grid">
+   <div class="field"><label>Platform</label><select id="platform"><option>uParcel</option><option>Ninja Van</option><option>Lalamove</option><option>GrabExpress</option><option>Other</option></select></div>
+   <div class="field"><label>Gross payout (RM)</label><input id="payout" type="number" min="0" step=".01" placeholder="e.g. 137"></div>
+   <div class="field"><label>Commission (%)</label><input id="commission" type="number" min="0" max="100" step=".1" value="20"></div>
+   <div class="field"><label>Extra stops</label><input id="stops" type="number" min="0" step="1" value="0"></div>
+  </div>
+  <div class="muted">uParcel defaults to 20% commission. Other platforms default to 0%; edit if they deduct a fee.</div>
+ </div>
+ <div class="card">
+  <h2>2. Distance and traffic</h2>
+  <div class="grid">
+   <div class="field"><label>Loaded / delivery distance (km)</label><input id="outKm" type="number" min="0" step=".1" placeholder="e.g. 55"></div>
+   <div class="field"><label>Empty return distance (km)</label><input id="returnKm" type="number" min="0" step=".1" placeholder="e.g. 35"></div>
+   <div class="field"><label>Traffic condition</label><select id="traffic"><option value="smooth">Smooth (13 km/L)</option><option value="heavy">Heavy traffic (8.5 km/L)</option></select></div>
+   <div class="field"><label>RON95 price (RM/L)</label><input id="fuelPrice" type="number" min="0" step=".01" placeholder="Set current price"></div>
+  </div>
+  <div class="muted">Fuel use is calculated dynamically from total round-trip kilometres and the selected traffic consumption.</div>
+ </div>
+ <div class="card">
+  <h2>3. Other trip costs</h2>
+  <div class="grid">
+   <div class="field"><label>Toll (RM)</label><input id="toll" type="number" min="0" step=".01" value="0"></div>
+   <div class="field"><label>Parking / other (RM)</label><input id="parking" type="number" min="0" step=".01" value="0"></div>
+   <div class="field"><label>Wear & maintenance rate (RM/km)</label><input id="wearRate" type="number" min="0" step=".01" placeholder="Set your rate"></div>
+   <div class="field"><label>Extra stop allowance (RM)</label><input id="stopAllowance" type="number" min="0" step=".01" value="8"></div>
+  </div>
+  <div class="muted">Wear & maintenance includes a provision for servicing, tyres and depreciation. Enter a rate based on your own costs; it is not guessed for you.</div>
+ </div>
+ <div class="card">
+  <h2>4. Profitability result</h2>
+  <div class="grid3">
+   <div class="metric"><div class="k">After commission</div><div class="v" id="netPayout">RM 0</div></div>
+   <div class="metric"><div class="k">Total costs</div><div class="v" id="totalCosts">RM 0</div></div>
+   <div class="metric"><div class="k">Round-trip km</div><div class="v" id="totalKm">0</div></div>
+   <div class="metric"><div class="k">Fuel estimate</div><div class="v" id="fuelCost">RM 0</div></div>
+   <div class="metric"><div class="k">Gross / km</div><div class="v" id="grossPerKm">RM 0</div></div>
+   <div class="metric"><div class="k">Net / km</div><div class="v" id="netPerKm">RM 0</div></div>
+  </div>
+  <div id="verdict" class="warn">Enter payout, distance, fuel price and wear rate to calculate.</div>
+  <div class="tabsnote">Your rule: target more than RM1.20 gross payout per round-trip km; hard floor more than RM1.00/km. The calculator also shows net profit after estimated costs. These are your decision thresholds, not a guarantee of profit.</div>
+  <div class="actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+   <button class="primary" id="saveJob">Save estimate</button><button class="gold" id="saveActual">Save actual result</button><button class="secondary" id="resetCalc">Reset calculator</button>
+  </div>
+  <div id="calcStatus" class="small" aria-live="polite"></div>
+ </div>
+</section>
+
+<section id="stack" class="view">
+ <div class="hero"><div class="grid"><div class="metric"><div class="k">Estimated stack net profit</div><div class="v" id="stackProfit">RM 0.00</div></div><div class="metric"><div class="k">Net profit per adjusted km</div><div class="v" id="stackNetKm">RM 0.00</div></div></div></div>
+ <div class="card">
+  <h2>1. Add jobs to this route</h2>
+  <p class="tabsnote">Add every job you plan to combine. Enter each job's full payout before uParcel commission.</p>
+  <div id="stackJobs"></div>
+  <div class="row" style="margin-top:8px"><button class="secondary btn" id="addStackJob">+ Add another job</button><strong id="stackGross">Gross: RM 0.00</strong></div>
+  <div class="grid" style="margin-top:12px"><div class="field"><label>Platform commission (%)</label><input id="stackCommission" type="number" min="0" max="100" step=".1" value="20"></div><div class="field"><label>Rest day?</label><select id="stackRestDay"><option value="no">No</option><option value="yes">Yes — Friday / day off</option></select></div></div>
+ </div>
+ <div class="card">
+  <h2>2. Build your Google Maps route</h2>
+  <div class="field"><label>Stops in driving order — one address per line</label><textarea id="stackStops" rows="6" style="width:100%;padding:11px;border:1px solid #cbd9d1;border-radius:11px;font:inherit" placeholder="Subang Bestari, Shah Alam
+Mitsui High-Tec, Shah Alam
+Konica Minolta, Infinite Centre, Petaling Jaya
+Kepong, Kuala Lumpur
+Rubix Image, Bukit Serdang
+Konica Minolta, Infinite Centre, Petaling Jaya
+Subang Bestari, Shah Alam"></textarea></div>
+  <button class="primary full btn" id="openStackMaps">Open this route in Google Maps ↗</button>
+  <div class="warn">Google Maps opens the stops in order. After Maps calculates the route, copy its total distance and driving time back here. This app cannot directly read live Maps results without a Google Maps API connection.</div>
+  <div class="grid">
+   <div class="field"><label>Google Maps distance (km)</label><input id="stackMapsKm" type="number" min="0" step=".1" placeholder="Enter Maps total km"></div>
+   <div class="field"><label>Google Maps driving time (minutes)</label><input id="stackMapsMins" type="number" min="0" step="1" placeholder="e.g. 144"></div>
+   <div class="field"><label>Distance safety buffer (%)</label><input id="stackBuffer" type="number" min="0" max="30" step="1" value="5"></div>
+   <div class="field"><label>Traffic / fuel estimate</label><select id="stackTraffic"><option value="smooth">Normal (13 km/L)</option><option value="mixed" selected>Mixed (10.5 km/L)</option><option value="heavy">Heavy (8.5 km/L)</option></select></div>
+  </div>
+  <p class="small">The buffer is a conservative planning allowance for route variation. Set it to 0% if you want to use the exact Maps distance without adjustment. Replace estimated distance with odometer kilometres after the trip.</p>
+ </div>
+ <div class="card">
+  <h2>3. Fuel, tolls and vehicle costs</h2>
+  <div class="grid">
+   <div class="field"><label>RON95 price (RM/L)</label><input id="stackFuelPrice" type="number" min="0" step=".01" placeholder="Enter current BUDI95 price"></div>
+   <div class="field"><label>Vehicle wear reserve (RM/km)</label><input id="stackWear" type="number" min="0" step=".01" value="0.25"></div>
+   <div class="field"><label>Total toll (RM)</label><input id="stackToll" type="number" min="0" step=".01" value="0" placeholder="Enter Maps / toll estimate"></div>
+   <div class="field"><label>Parking + other (RM)</label><input id="stackOther" type="number" min="0" step=".01" value="0"></div>
+  </div>
+  <div class="warn">Tolls are entered manually. Google Maps may indicate a toll route, but the exact charge depends on the entry/exit and route selected. Use a confirmed toll estimate or actual toll paid; do not leave a known toll out.</div>
+ </div>
+ <div class="card">
+  <h2>4. Stacking profitability</h2>
+  <div class="grid3">
+   <div class="metric"><div class="k">Gross payout</div><div class="v" id="stGross">RM 0</div></div>
+   <div class="metric"><div class="k">After commission</div><div class="v" id="stAfter">RM 0</div></div>
+   <div class="metric"><div class="k">Adjusted km</div><div class="v" id="stKm">0</div></div>
+   <div class="metric"><div class="k">Fuel estimate</div><div class="v" id="stFuel">—</div></div>
+   <div class="metric"><div class="k">All costs</div><div class="v" id="stCosts">RM 0</div></div>
+   <div class="metric"><div class="k">Net / km</div><div class="v" id="stNetKm">RM 0</div></div>
+   <div class="metric"><div class="k">Gross / km</div><div class="v" id="stGrossKm">RM 0</div></div>
+   <div class="metric"><div class="k">Estimated net</div><div class="v" id="stProfit">RM 0</div></div>
+   <div class="metric"><div class="k">Total work time</div><div class="v" id="stWorkTime">—</div></div>
+  </div>
+  <div id="stackVerdict" class="warn">Add jobs, route distance, fuel price and review tolls to calculate.</div>
+  <div class="tabsnote">Gross rate rules: hard floor more than RM1.00/km; preferred more than RM1.20/km, using complete route distance including the return home. Net profit deducts commission, fuel, RM0.25/km provisional wear reserve, tolls and other costs. Extra-stop handling time uses 15 minutes per additional stop.</div>
+  <div class="card" style="background:#f7faf8;margin-top:12px">
+   <h2>5. Record actual results after the trip</h2>
+   <div class="grid">
+    <div class="field"><label>Actual odometer distance (km)</label><input id="stackActualKm" type="number" min="0" step=".1" placeholder="Total actual km"></div>
+    <div class="field"><label>Actual fuel spent (RM)</label><input id="stackActualFuel" type="number" min="0" step=".01" placeholder="Fuel amount paid"></div>
+    <div class="field"><label>Actual toll paid (RM)</label><input id="stackActualToll" type="number" min="0" step=".01" placeholder="Actual toll total"></div>
+    <div class="field"><label>Actual parking / other (RM)</label><input id="stackActualOther" type="number" min="0" step=".01" placeholder="Actual amount"></div>
+   </div>
+   <p class="small">Actual record uses the odometer distance and expenses entered above. Leave this section for after the route is completed.</p>
+   <div class="grid"><button class="primary btn" id="saveStack">Save route estimate</button><button class="gold btn" id="saveStackActual">Save actual result</button></div>
+  </div>
+  <button class="secondary btn full" id="resetStack">Clear route</button>
+  <div id="stackStatus" class="small" aria-live="polite"></div>
+ </div>
+ <div class="card"><h2>Saved stacking plans</h2><div id="stackHistory" class="tabsnote">No stacking plans saved.</div></div>
+</section>
+
+<section id="log" class="view">
+ <div class="card"><div class="row"><h2>Job history</h2><button class="secondary btn" id="exportCsv">Export CSV</button></div><div id="jobList" class="tabsnote">No jobs saved yet.</div></div>
+</section>
+<section id="reports" class="view">
+ <div class="hero"><div class="grid"><div class="metric"><div class="k">Total net profit</div><div class="v" id="reportProfit">RM 0.00</div></div><div class="metric"><div class="k">Jobs recorded</div><div class="v" id="reportCount">0</div></div></div></div>
+ <div class="card"><h2>Summary</h2><table><tbody id="reportTable"></tbody></table></div>
+ <div class="card"><h2>Important</h2><p class="tabsnote">Reports are based on the job entries you save. Estimated jobs remain estimates until you record actual figures. This tracker does not connect to delivery platforms or bank accounts.</p></div>
+</section>
+<section id="settings" class="view">
+ <div class="card">
+  <h2>Vehicle profile</h2>
+  <div class="grid">
+   <div class="field"><label>Vehicle</label><input value="Perodua Myvi SE 1.5" readonly></div>
+   <div class="field"><label>Model year</label><input value="2013" readonly></div>
+   <div class="field"><label>Smooth traffic</label><input id="smoothRate" type="number" min=".1" step=".1" value="13"></div>
+   <div class="field"><label>Heavy traffic</label><input id="heavyRate" type="number" min=".1" step=".1" value="8.5"></div>
+   <div class="field"><label>Hard floor (gross RM/km)</label><input id="hardFloor" type="number" min="0" step=".01" value="1"></div>
+   <div class="field"><label>Preferred target (gross RM/km)</label><input id="targetRate" type="number" min="0" step=".01" value="1.2"></div>
+  </div>
+  <div class="field"><label>Default uParcel commission (%)</label><input id="defaultCommission" type="number" min="0" max="100" step=".1" value="20"></div>
+  <div class="field"><label>Default wear & maintenance (RM/km)</label><input id="defaultWear" type="number" min="0" step=".01" placeholder="Not set"></div>
+  <div class="field"><label>Default fuel price (RM/L)</label><input id="defaultFuel" type="number" min="0" step=".01" placeholder="Not set"></div>
+  <button class="primary full" id="saveSettings">Save vehicle settings</button>
+  <div class="warn">Fuel price and wear/maintenance cost were left unset because current fuel price and your actual vehicle cost per kilometre have not been established. Until entered, profit is incomplete.</div>
+ </div>
+ <div class="card"><h2>Calculation method</h2>
+  <p class="tabsnote">Round-trip km = delivery distance + empty return distance. Fuel = round-trip km ÷ selected km/L × fuel price. Commission = gross payout × commission rate. Wear provision = round-trip km × wear rate. Estimated net profit = payout after commission − fuel − wear provision − toll − parking/other − extra-stop allowance.</p>
+  <p class="tabsnote">Extra stops: 15 minutes overhead each and a suggested RM7–RM10 payout increase each. Default allowance is RM8 per extra stop; change it if needed. A job that meets the gross RM/km threshold can still have low or negative net profit.</p>
+ </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='deliveryProfitTrackerV1';
+const num=id=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:0};
+const money=n=>'RM '+(Number.isFinite(n)?n:0).toFixed(2);
+function settings(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}
+function persistSettings(){const s=settings();s.vehicle={smooth:num('smoothRate'),heavy:num('heavyRate'),floor:num('hardFloor'),target:num('targetRate'),commission:num('defaultCommission'),wear:num('defaultWear'),fuel:num('defaultFuel')};localStorage.setItem(KEY,JSON.stringify(s))}
+function calculate(){
+ const payout=num('payout'),comm=num('commission')/100,km=num('outKm')+num('returnKm'),litresPerKm=1/(num('traffic')==='heavy'?num('heavyRate')||8.5:num('smoothRate')||13);
+ const fuelPrice=num('fuelPrice'),fuel=km*litresPerKm*fuelPrice,wear=km*num('wearRate'),toll=num('toll'),parking=num('parking'),stops=num('stops'),stopCost=stops*num('stopAllowance');
+ const commission=payout*comm,after=payout-commission,costs=fuel+wear+toll+parking+stopCost,profit=after-costs,grossPer=km?payout/km:0,netPer=km?profit/km:0;
+ const validFuel=fuelPrice>0,validWear=num('wearRate')>0;
+ $('heroProfit').textContent=money(profit);$('heroPerKm').textContent=money(netPer);$('netPayout').textContent=money(after);$('totalCosts').textContent=money(costs);$('totalKm').textContent=km.toFixed(1);$('fuelCost').textContent=validFuel?money(fuel):'Not set';$('grossPerKm').textContent=money(grossPer);$('netPerKm').textContent=money(netPer);
+ const floor=num('hardFloor'),target=num('targetRate');
+ let verdict='';
+ if(!payout||!km)verdict='Enter payout and round-trip distance to assess the job.';
+ else if(grossPer<=floor)verdict=`Below your hard floor (${money(floor)}/km gross). Consider rejecting.`;
+ else if(grossPer<=target)verdict=`Above hard floor but below preferred target (${money(target)}/km gross). Review carefully.`;
+ else verdict=`Meets your preferred gross rate target (${money(target)}/km). Check net profit before accepting.`;
+ if(!validFuel||!validWear)verdict+=' Set fuel price and wear rate to complete the net-profit estimate.';
+ $('verdict').textContent=verdict;
+ $('verdict').className=(payout&&km&&grossPer>target&&validFuel&&validWear&&profit>0)?'pill':(payout&&km&&grossPer<=floor?'warn bad':'warn');
+ return {platform:$('platform').value,payout,commissionRate:comm,commission,afterCommission:after,outKm:num('outKm'),returnKm:num('returnKm'),km,traffic:$('traffic').value,fuelPrice,fuel,wearRate:num('wearRate'),wear,toll,parking,stops,stopAllowance:num('stopAllowance'),stopCost,costs,profit,grossPer,netPer,kind:'Estimate',date:new Date().toISOString()};
+}
+['platform','payout','commission','stops','outKm','returnKm','traffic','fuelPrice','toll','parking','wearRate','stopAllowance'].forEach(id=>$(id).addEventListener('input',calculate));
+$('platform').addEventListener('change',()=>{$('commission').value=$('platform').value==='uParcel'?(settings().vehicle?.commission??20):0;calculate()});
+function saveJob(kind){const j=calculate();if(!j.payout||!j.km){$('calcStatus').textContent='Enter a payout and round-trip distance first.';return}j.kind=kind;const s=settings();s.jobs=s.jobs||[];s.jobs.unshift(j);localStorage.setItem(KEY,JSON.stringify(s));$('calcStatus').textContent=(kind==='Actual'?'Actual result':'Estimate')+' saved on this device. For actual results, replace estimates with the final measured km and costs before saving.';renderJobs();renderReports()}
+$('saveJob').addEventListener('click',()=>saveJob('Estimate'));
+$('saveActual').addEventListener('click',()=>saveJob('Actual'));
+$('resetCalc').addEventListener('click',()=>{['payout','outKm','returnKm','fuelPrice','wearRate'].forEach(id=>$(id).value='');['toll','parking','stops'].forEach(id=>$(id).value='0');$('platform').value='uParcel';$('commission').value=settings().vehicle?.commission??20;$('traffic').value='smooth';$('stopAllowance').value='8';calculate()});
+$('saveSettings').addEventListener('click',()=>{persistSettings();$('calcStatus').textContent='Vehicle settings saved.';if(num('defaultFuel'))$('fuelPrice').value=num('defaultFuel');if(num('defaultWear'))$('wearRate').value=num('defaultWear');calculate()});
+function loadSettings(){const v=settings().vehicle||{};if(v.smooth)$('smoothRate').value=v.smooth;if(v.heavy)$('heavyRate').value=v.heavy;if(v.floor!=null)$('hardFloor').value=v.floor;if(v.target!=null)$('targetRate').value=v.target;if(v.commission!=null)$('defaultCommission').value=v.commission;if(v.wear)$('defaultWear').value=v.wear;if(v.fuel)$('defaultFuel').value=v.fuel;if(v.fuel)$('fuelPrice').value=v.fuel;if(v.wear)$('wearRate').value=v.wear;$('commission').value=v.commission??20}
+function renderJobs(){const jobs=settings().jobs||[];$('jobList').innerHTML=jobs.length?jobs.map((j,i)=>`<div class="job"><div class="row"><strong>${j.platform} · ${new Date(j.date).toLocaleDateString()}</strong><strong>${money(j.profit)}</strong></div><div class="small">${j.kind} · ${j.km.toFixed(1)} km round trip · payout ${money(j.payout)} · ${j.traffic} traffic</div></div>`).join(''):'No jobs saved yet.'}
+function renderReports(){const jobs=settings().jobs||[];const total=jobs.reduce((a,j)=>a+j.profit,0);$('reportProfit').textContent=money(total);$('reportCount').textContent=jobs.length;const rows=[['Gross payouts',jobs.reduce((a,j)=>a+j.payout,0)],['Platform commission',jobs.reduce((a,j)=>a+j.commission,0)],['Recorded costs',jobs.reduce((a,j)=>a+j.costs,0)],['Net profit (estimated)',total],['Round-trip distance',jobs.reduce((a,j)=>a+j.km,0).toFixed(1)+' km']];$('reportTable').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${typeof r[1]==='number'&&r[0]!=='Round-trip distance'?money(r[1]):r[1]}</td></tr>`).join('')}
+$('exportCsv').addEventListener('click',()=>{const jobs=settings().jobs||[];if(!jobs.length){alert('No saved jobs to export.');return}const cols=['date','platform','payout','commission','afterCommission','outKm','returnKm','km','traffic','fuelPrice','fuel','wearRate','wear','toll','parking','stops','stopCost','costs','profit','grossPer','netPer'];const csv=[cols.join(','),...jobs.map(j=>cols.map(k=>JSON.stringify(j[k]??'')).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-profit-jobs.csv';a.click();URL.revokeObjectURL(a.href)});
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='log')renderJobs();if(b.dataset.view==='reports')renderReports();if(b.dataset.view==='stack')renderStackHistory()}));
+
+// Route & stacking simulator (uses the same device-local storage as the calculator)
+let stackJobCount=0;
+function addStackJob(name='',payout=''){
+ const id=++stackJobCount,wrap=document.createElement('div');wrap.className='grid stack-job';wrap.style.cssText='grid-template-columns:1.2fr 1fr auto;align-items:end;gap:8px;margin:8px 0';
+ wrap.innerHTML=`<div class="field"><label>Job / sender</label><input class="sj-name" placeholder="e.g. Mitsui to Konica" value="${String(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></div><div class="field"><label>Payout (RM)</label><input class="sj-payout" type="number" min="0" step=".01" placeholder="0.00" value="${payout}"></div><button class="danger btn sj-remove" type="button" aria-label="Remove job">✕</button>`;
+ $('stackJobs').appendChild(wrap);wrap.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateStack));wrap.querySelector('.sj-remove').addEventListener('click',()=>{wrap.remove();calculateStack()});calculateStack();
+}
+function stackInputs(){return [...document.querySelectorAll('.stack-job')].map(el=>({name:el.querySelector('.sj-name').value.trim(),payout:Math.max(0,parseFloat(el.querySelector('.sj-payout').value)||0)}))}
+function stackRouteStops(){return $('stackStops').value.split(/\n/).map(x=>x.trim()).filter(Boolean)}
+function openMapsRoute(){const stops=stackRouteStops();if(stops.length<2){$('stackStatus').textContent='Enter at least an origin and destination.';return}const params=new URLSearchParams({api:'1',origin:stops[0],destination:stops[stops.length-1],travelmode:'driving'});if(stops.length>2)params.set('waypoints',stops.slice(1,-1).join('|'));window.open('https://www.google.com/maps/dir/?'+params.toString(),'_blank','noopener');}
+function calculateStack(){
+ const jobs=stackInputs(),gross=jobs.reduce((a,j)=>a+j.payout,0),commissionRate=Math.max(0,Math.min(100,parseFloat($('stackCommission').value)||0))/100,commission=gross*commissionRate,after=gross-commission;
+ const mapsKm=Math.max(0,parseFloat($('stackMapsKm').value)||0),buffer=Math.max(0,Math.min(30,parseFloat($('stackBuffer').value)||0))/100,km=mapsKm*(1+buffer),mins=Math.max(0,parseFloat($('stackMapsMins').value)||0);
+ const traffic=$('stackTraffic').value,eff=traffic==='heavy'?8.5:(traffic==='smooth'?13:10.5),fuelPrice=Math.max(0,parseFloat($('stackFuelPrice').value)||0),fuel=km/eff*fuelPrice,wearRate=Math.max(0,parseFloat($('stackWear').value)||0),wear=km*wearRate,toll=Math.max(0,parseFloat($('stackToll').value)||0),other=Math.max(0,parseFloat($('stackOther').value)||0),stops=stackRouteStops().length,extraStops=Math.max(0,stops-2),handling=extraStops*15,workMins=mins+handling,costs=fuel+wear+toll+other,profit=after-costs,grossKm=km?gross/km:0,netKm=km?profit/km:0;
+ $('stackGross').textContent='Gross: '+money(gross);$('stackProfit').textContent=money(profit);$('stackNetKm').textContent=money(netKm);$('stGross').textContent=money(gross);$('stAfter').textContent=money(after);$('stKm').textContent=km.toFixed(1);$('stFuel').textContent=fuelPrice>0?money(fuel):'Not set';$('stCosts').textContent=money(costs);$('stNetKm').textContent=money(netKm);$('stGrossKm').textContent=money(grossKm);$('stProfit').textContent=money(profit);$('stWorkTime').textContent=mins?`${Math.floor(workMins/60)}h ${workMins%60}m`:'Enter Maps time';
+ let msg='';if(!gross||!mapsKm)msg='Add job payouts and the complete Google Maps distance (including the return home).';else if(grossKm<=1)msg='REJECT: combined gross payout is at or below your RM1.00/km hard floor.';else if(grossKm<=1.2)msg='CAUTION: above your hard floor, but below your preferred RM1.20/km target.';else msg='MEETS gross target: above RM1.20/km. Check net profit after every cost before accepting.';
+ if(!fuelPrice)msg+=' Enter the current BUDI95 price; net profit is incomplete.';if(!$('stackToll').value)msg+=' Confirm tolls; do not assume toll cost is zero.';if($('stackRestDay').value==='yes')msg+=' REST-DAY FLAG: this route uses a day off. Decide whether the net profit justifies giving up the rest day.';if(fuelPrice>0&&profit<0)msg+=' Estimated net profit is negative.';
+ $('stackVerdict').textContent=msg;$('stackVerdict').className=(gross&&mapsKm&&grossKm>1.2&&fuelPrice>0&&profit>0)?'pill':'warn';
+ return {jobs,gross,commissionRate,commission,afterCommission:after,mapsKm,buffer,km,minutes:mins,traffic,efficiency:eff,fuelPrice,fuel,wearRate,wear,toll,other,costs,profit,grossKm,netKm,stops:stackRouteStops(),extraStops,handlingMinutes:handling,workMinutes:workMins,restDay:$('stackRestDay').value==='yes',date:new Date().toISOString(),kind:'Estimate'};
+}
+function renderStackHistory(){const arr=settings().stackPlans||[];$('stackHistory').innerHTML=arr.length?arr.map((p,i)=>`<div class="job"><div class="row"><strong>${new Date(p.date).toLocaleDateString()} · ${p.jobs.length} jobs · ${p.kind||'Estimate'}</strong><strong>${money(p.actual?.profit??p.profit)}</strong></div><div class="small">${(p.actual?.km??p.km).toFixed(1)} km · gross ${money(p.gross)} · toll ${money(p.actual?.toll??p.toll)} · ${p.restDay?'Rest day':'Normal day'}</div></div>`).join(''):'No stacking plans saved.'}
+$('addStackJob').addEventListener('click',()=>addStackJob());$('openStackMaps').addEventListener('click',openMapsRoute);
+['stackCommission','stackRestDay','stackMapsKm','stackMapsMins','stackBuffer','stackTraffic','stackFuelPrice','stackWear','stackToll','stackOther','stackStops'].forEach(id=>$(id).addEventListener('input',calculateStack));
+$('saveStack').addEventListener('click',()=>{const p=calculateStack();if(!p.gross||!p.mapsKm){$('stackStatus').textContent='Enter at least one payout and the complete Maps distance before saving.';return}p.kind='Estimate';const s=settings();s.stackPlans=s.stackPlans||[];s.stackPlans.unshift(p);localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Route estimate saved on this device.';renderStackHistory()});
+$('saveStackActual').addEventListener('click',()=>{const p=calculateStack(),akm=Math.max(0,parseFloat($('stackActualKm').value)||0),afuel=Math.max(0,parseFloat($('stackActualFuel').value)||0);if(!p.gross||!akm||$('stackActualFuel').value===''){$('stackStatus').textContent='For an actual record, enter job payouts, actual odometer kilometres and actual fuel spent.';return}const atoll=$('stackActualToll').value===''?p.toll:Math.max(0,parseFloat($('stackActualToll').value)||0),aother=$('stackActualOther').value===''?p.other:Math.max(0,parseFloat($('stackActualOther').value)||0),awear=akm*p.wearRate,acosts=afuel+awear+atoll+aother,aprofit=p.afterCommission-acosts;p.kind='Actual';p.actual={km:akm,fuel:afuel,toll:atoll,other:aother,wear:awear,costs:acosts,profit:aprofit,netKm:aprofit/akm};const s=settings();s.stackPlans=s.stackPlans||[];s.stackPlans.unshift(p);localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Actual route result saved on this device.';renderStackHistory()});
+$('resetStack').addEventListener('click',()=>{$('stackJobs').innerHTML='';stackJobCount=0;addStackJob();addStackJob();$('stackStops').value='Subang Bestari, Shah Alam\n';$('stackMapsKm').value='';$('stackMapsMins').value='';$('stackBuffer').value='5';$('stackCommission').value='20';$('stackRestDay').value='no';$('stackTraffic').value='mixed';$('stackFuelPrice').value=settings().vehicle?.fuel||'';$('stackWear').value=settings().vehicle?.wear||'.25';$('stackToll').value='';$('stackOther').value='0';['stackActualKm','stackActualFuel','stackActualToll','stackActualOther'].forEach(id=>$(id).value='');$('stackStatus').textContent='Route cleared.';calculateStack()});
+
+loadSettings();calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackStops').value='Subang Bestari, Shah Alam\n';$('stackFuelPrice').value=settings().vehicle?.fuel||'';$('stackWear').value=settings().vehicle?.wear||'.25';renderStackHistory();calculateStack();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
