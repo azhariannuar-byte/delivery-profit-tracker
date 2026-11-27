@@ -4,8 +4,8 @@ Installable Android PWA. Upload every file in this folder to the root of the exi
 
 New Route & Stacking Simulator:
 - Add multiple job payouts and calculate combined earnings/20% uParcel commission.
-- Enter ordered route stops and open the complete route in Google Maps.
-- Copy the total Google Maps distance and driving time back into the app. The app cannot automatically read Google Maps live results without a Google Maps API integration.
+- Open Google Maps directly and build the stops there; return to the app to enter total distance and driving time.
+- Saved estimates are clickable and reopen the original job payouts and route assumptions for actual-result entry.
 - Add a configurable distance buffer (default 5%) for route uncertainty; actual odometer distance should replace the estimate after the trip.
 - Enter toll, parking and other expenses manually. Toll charges are not guessed or automatically fetched.
 - Fuel is calculated from route km, traffic fuel efficiency and the current fuel price entered by the user.
@@ -17,3 +17,10 @@ New Route & Stacking Simulator:
 Existing settings: 2013 Perodua Myvi SE 1.5 Automatic; smooth traffic 13 km/L; heavy traffic 8.5 km/L; uParcel commission 20%; 15 minutes handling overhead per extra stop; RM8 extra-stop allowance in the single-job calculator.
 
 All records remain in this browser/device localStorage. No delivery platform, GPS, Maps API, bank or vehicle telemetry connection is made. Google Maps route distance/time are planning estimates; tolls are manually entered; record actual odometer and expenses after each run.
+
+
+Version 2.2 update:
+- Saved stacking estimates can be tapped to reload their original details.
+- Saving an actual result updates the selected estimate instead of creating a duplicate.
+- Removed the in-app stop-address box; Google Maps opens directly.
+- Job payout is now the first and primary field; sender/job description is optional.
