@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
    <div class="field"><label>Toll (RM)</label><input id="toll" type="number" min="0" step=".01" value="0"></div>
    <div class="field"><label>Parking / other (RM)</label><input id="parking" type="number" min="0" step=".01" value="0"></div>
    <div class="field"><label>Wear & maintenance rate (RM/km)</label><input id="wearRate" type="number" min="0" step=".01" placeholder="Set your rate"></div>
-   <div class="field"><label>Extra stop allowance (RM)</label><input id="stopAllowance" type="number" min="0" step=".01" value="8"></div>
+   <div class="field"><label>Extra stop allowance (RM)</label><input id="stopAllowance" type="number" min="0" step=".01" value="0"></div>
   </div>
   <div class="muted">Wear & maintenance includes a provision for servicing, tyres and depreciation. Enter a rate based on your own costs; it is not guessed for you.</div>
  </div>
@@ -177,8 +177,8 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
   <div class="warn">Fuel price and wear/maintenance cost were left unset because current fuel price and your actual vehicle cost per kilometre have not been established. Until entered, profit is incomplete.</div>
  </div>
  <div class="card"><h2>Calculation method</h2>
-  <p class="tabsnote">Round-trip km = delivery distance + empty return distance. Fuel = round-trip km ÷ selected km/L × fuel price. Commission = gross payout × commission rate. Wear provision = round-trip km × wear rate. Estimated net profit = payout after commission − fuel − wear provision − toll − parking/other − extra-stop allowance.</p>
-  <p class="tabsnote">Extra stops: 15 minutes overhead each and a suggested RM7–RM10 payout increase each. Default allowance is RM8 per extra stop; change it if needed. A job that meets the gross RM/km threshold can still have low or negative net profit.</p>
+  <p class="tabsnote">Round-trip km = delivery distance + empty return distance. Fuel = round-trip km ÷ selected km/L × fuel price. Commission = gross payout × commission rate. Wear provision = round-trip km × wear rate. Estimated net profit = payout after commission − fuel − wear provision − toll − parking/other − any manually entered extra-stop allowance.</p>
+  <p class="tabsnote">Extra stops: 15 minutes handling time each. Extra-stop payment allowance defaults to RM0.00 because no helper payment is assumed. Enter an amount manually only when you actually pay someone or incur an extra stop-related cost. A job that meets the gross RM/km threshold can still have low or negative net profit.</p>
  </div>
 </section>
 </main>
@@ -210,7 +210,7 @@ $('platform').addEventListener('change',()=>{$('commission').value=$('platform')
 function saveJob(kind){const j=calculate();if(!j.payout||!j.km){$('calcStatus').textContent='Enter a payout and round-trip distance first.';return}j.kind=kind;const s=settings();s.jobs=s.jobs||[];s.jobs.unshift(j);localStorage.setItem(KEY,JSON.stringify(s));$('calcStatus').textContent=(kind==='Actual'?'Actual result':'Estimate')+' saved on this device. For actual results, replace estimates with the final measured km and costs before saving.';renderJobs();renderReports()}
 $('saveJob').addEventListener('click',()=>saveJob('Estimate'));
 $('saveActual').addEventListener('click',()=>saveJob('Actual'));
-$('resetCalc').addEventListener('click',()=>{['payout','outKm','returnKm','fuelPrice','wearRate'].forEach(id=>$(id).value='');['toll','parking','stops'].forEach(id=>$(id).value='0');$('platform').value='uParcel';$('commission').value=settings().vehicle?.commission??20;$('traffic').value='smooth';$('stopAllowance').value='8';calculate()});
+$('resetCalc').addEventListener('click',()=>{['payout','outKm','returnKm','fuelPrice','wearRate'].forEach(id=>$(id).value='');['toll','parking','stops'].forEach(id=>$(id).value='0');$('platform').value='uParcel';$('commission').value=settings().vehicle?.commission??20;$('traffic').value='smooth';$('stopAllowance').value='0';calculate()});
 $('saveSettings').addEventListener('click',()=>{persistSettings();$('calcStatus').textContent='Vehicle settings saved.';if(num('defaultFuel'))$('fuelPrice').value=num('defaultFuel');if(num('defaultWear'))$('wearRate').value=num('defaultWear');calculate()});
 function loadSettings(){const v=settings().vehicle||{};if(v.smooth)$('smoothRate').value=v.smooth;if(v.heavy)$('heavyRate').value=v.heavy;if(v.floor!=null)$('hardFloor').value=v.floor;if(v.target!=null)$('targetRate').value=v.target;if(v.commission!=null)$('defaultCommission').value=v.commission;if(v.wear)$('defaultWear').value=v.wear;if(v.fuel)$('defaultFuel').value=v.fuel;if(v.fuel)$('fuelPrice').value=v.fuel;if(v.wear)$('wearRate').value=v.wear;$('commission').value=v.commission??20}
 function renderJobs(){const jobs=settings().jobs||[];$('jobList').innerHTML=jobs.length?jobs.map((j,i)=>`<div class="job"><div class="row"><strong>${j.platform} · ${new Date(j.date).toLocaleDateString()}</strong><strong>${money(j.profit)}</strong></div><div class="small">${j.kind} · ${j.km.toFixed(1)} km round trip · payout ${money(j.payout)} · ${j.traffic} traffic</div></div>`).join(''):'No jobs saved yet.'}

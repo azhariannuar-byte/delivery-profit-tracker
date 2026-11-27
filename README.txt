@@ -14,7 +14,7 @@ New Route & Stacking Simulator:
 - Flags work scheduled on a rest day (e.g. Friday).
 - Saves plans locally on this device; record actual odometer km, fuel spent, toll and other expenses after the trip. The existing job history retains CSV export.
 
-Existing settings: 2013 Perodua Myvi SE 1.5 Automatic; smooth traffic 13 km/L; heavy traffic 8.5 km/L; uParcel commission 20%; 15 minutes handling overhead per extra stop; RM8 extra-stop allowance in the single-job calculator.
+Existing settings: 2013 Perodua Myvi SE 1.5 Automatic; smooth traffic 13 km/L; heavy traffic 8.5 km/L; uParcel commission 20%; 15 minutes handling overhead per extra stop; extra-stop payment allowance defaults to RM0.00 and remains manually editable.
 
 All records remain in this browser/device localStorage. No delivery platform, GPS, Maps API, bank or vehicle telemetry connection is made. Google Maps route distance/time are planning estimates; tolls are manually entered; record actual odometer and expenses after each run.
 
@@ -24,3 +24,10 @@ Version 2.2 update:
 - Saving an actual result updates the selected estimate instead of creating a duplicate.
 - Removed the in-app stop-address box; Google Maps opens directly.
 - Job payout is now the first and primary field; sender/job description is optional.
+
+
+Version 2.3 update:
+- Single-job extra-stop payment allowance now defaults to RM0.00.
+- The allowance remains editable; enter a value only when an actual helper payment or extra stop-related cost applies.
+- Resetting the calculator returns this allowance to RM0.00.
+- The 15-minute handling-time allowance per extra stop remains separate from payment.
