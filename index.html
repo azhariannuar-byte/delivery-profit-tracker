@@ -94,13 +94,15 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
   <h2>1. Add jobs to this route</h2>
   <p class="tabsnote">Add every job you plan to combine. Enter each job's full payout before uParcel commission.</p>
   <div id="stackJobs"></div>
+  <div class="field" style="margin-top:12px"><label style="display:flex;align-items:center;gap:9px"><input id="stackHelper" type="checkbox" style="width:auto;transform:scale(1.15)"> Helper accompanying me — include Gugusan Melur pickup and drop-off</label></div>
+  <div class="warn">Suggested loop: Subang Bestari → (Gugusan Melur helper pickup, if selected) → Konica Minolta, Infinite Centre → Route A/B/C delivery areas in the order listed → (Gugusan Melur helper drop-off, if selected) → Subang Bestari.</div>
   <div class="row" style="margin-top:8px"><button class="secondary btn" id="addStackJob">+ Add another job</button><strong id="stackGross">Gross: RM 0.00</strong></div>
   <div class="grid" style="margin-top:12px"><div class="field"><label>Platform commission (%)</label><input id="stackCommission" type="number" min="0" max="100" step=".1" value="20"></div><div class="field"><label>Rest day?</label><select id="stackRestDay"><option value="no">No</option><option value="yes">Yes — Friday / day off</option></select></div></div>
  </div>
  <div class="card">
-  <h2>2. Plan route in Google Maps</h2>
+  <h2>2. Suggested complete delivery loop</h2>
   <button class="primary full btn" id="openStackMaps">Open Google Maps ↗</button>
-  <p class="small">Build your stops directly in Google Maps. Return here and enter the complete route distance and driving time, including your return home.</p>
+  <p class="small">The Maps link will use Subang Bestari as both start and finish, Konica Minolta as the main collection point, your Route A/B/C areas in listed order, and Gugusan Melur twice only when the helper option is selected. You can still rearrange stops in Google Maps.</p>
   <div class="grid">
    <div class="field"><label>Google Maps distance (km)</label><input id="stackMapsKm" type="number" min="0" step=".1" placeholder="Enter Maps total km"></div>
    <div class="field"><label>Google Maps driving time (minutes)</label><input id="stackMapsMins" type="number" min="0" step="1" placeholder="e.g. 144"></div>
@@ -225,12 +227,25 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 let stackJobCount=0;
 function addStackJob(name='',payout=''){
  const id=++stackJobCount,wrap=document.createElement('div');wrap.className='grid stack-job';wrap.style.cssText='grid-template-columns:1.2fr 1fr auto;align-items:end;gap:8px;margin:8px 0';
- wrap.innerHTML=`<div class="field"><label>Payout (RM) — main entry</label><input class="sj-payout" type="number" min="0" step=".01" placeholder="0.00" value="${payout}"></div><div class="field"><label>Job / sender (optional)</label><input class="sj-name" placeholder="Optional description" value="${String(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></div><button class="danger btn sj-remove" type="button" aria-label="Remove job">✕</button>`;
- $('stackJobs').appendChild(wrap);wrap.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateStack));wrap.querySelector('.sj-remove').addEventListener('click',()=>{wrap.remove();calculateStack()});calculateStack();
+ const routeLabel=String.fromCharCode(64+id);
+ wrap.innerHTML=`<div class="field"><label>Route ${routeLabel} · Payout (RM)</label><input class="sj-payout" type="number" min="0" step=".01" placeholder="0.00" value="${payout}"></div><div class="field"><label>Delivery area</label><input class="sj-name" placeholder="e.g. Kepong / Bukit Serdang" value="${String(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></div><button class="danger btn sj-remove" type="button" aria-label="Remove route">✕</button>`;
+ $('stackJobs').appendChild(wrap);wrap.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateStack));wrap.querySelector('.sj-remove').addEventListener('click',()=>{wrap.remove();renumberStackRoutes();calculateStack()});renumberStackRoutes();calculateStack();
 }
+function renumberStackRoutes(){[...document.querySelectorAll('.stack-job')].forEach((el,i)=>{const label=el.querySelector('.sj-payout').parentElement.querySelector('label');if(label)label.textContent=`Route ${String.fromCharCode(65+i)} · Payout (RM)`;});}
 function stackInputs(){return [...document.querySelectorAll('.stack-job')].map(el=>({name:el.querySelector('.sj-name').value.trim(),payout:Math.max(0,parseFloat(el.querySelector('.sj-payout').value)||0)}))}
 function stackRouteStops(){return []}
-function openMapsRoute(){window.open('https://www.google.com/maps/','_blank','noopener');}
+function openMapsRoute(){
+ const jobs=stackInputs(),areas=jobs.map(j=>j.name).filter(Boolean);
+ const helper=$('stackHelper').checked;
+ const waypoints=[];
+ if(helper)waypoints.push('Gugusan Melur, Kota Damansara, Selangor, Malaysia');
+ waypoints.push('Konica Minolta, Infinite Centre, Petaling Jaya, Selangor, Malaysia');
+ areas.forEach(a=>waypoints.push(a+', Malaysia'));
+ if(helper)waypoints.push('Gugusan Melur, Kota Damansara, Selangor, Malaysia');
+ const params=new URLSearchParams({api:'1',origin:'Subang Bestari, Shah Alam, Selangor, Malaysia',destination:'Subang Bestari, Shah Alam, Selangor, Malaysia',travelmode:'driving'});
+ if(waypoints.length)params.set('waypoints',waypoints.join('|'));
+ window.open('https://www.google.com/maps/dir/?'+params.toString(),'_blank','noopener');
+}
 function calculateStack(){
  const jobs=stackInputs(),gross=jobs.reduce((a,j)=>a+j.payout,0),commissionRate=Math.max(0,Math.min(100,parseFloat($('stackCommission').value)||0))/100,commission=gross*commissionRate,after=gross-commission;
  const mapsKm=Math.max(0,parseFloat($('stackMapsKm').value)||0),buffer=Math.max(0,Math.min(30,parseFloat($('stackBuffer').value)||0))/100,km=mapsKm*(1+buffer),mins=Math.max(0,parseFloat($('stackMapsMins').value)||0);
@@ -239,17 +254,17 @@ function calculateStack(){
  let msg='';if(!gross||!mapsKm)msg='Add job payouts and the complete Google Maps distance (including the return home).';else if(grossKm<=1)msg='REJECT: combined gross payout is at or below your RM1.00/km hard floor.';else if(grossKm<=1.2)msg='CAUTION: above your hard floor, but below your preferred RM1.20/km target.';else msg='MEETS gross target: above RM1.20/km. Check net profit after every cost before accepting.';
  if(!fuelPrice)msg+=' Enter the current BUDI95 price; net profit is incomplete.';if(!$('stackToll').value)msg+=' Confirm tolls; do not assume toll cost is zero.';if($('stackRestDay').value==='yes')msg+=' REST-DAY FLAG: this route uses a day off. Decide whether the net profit justifies giving up the rest day.';if(fuelPrice>0&&profit<0)msg+=' Estimated net profit is negative.';
  $('stackVerdict').textContent=msg;$('stackVerdict').className=(gross&&mapsKm&&grossKm>1.2&&fuelPrice>0&&profit>0)?'pill':'warn';
- return {jobs,gross,commissionRate,commission,afterCommission:after,mapsKm,buffer,km,minutes:mins,traffic,efficiency:eff,fuelPrice,fuel,wearRate,wear,toll,other,costs,profit,grossKm,netKm,stops:stackRouteStops(),extraStops,handlingMinutes:handling,workMinutes:workMins,restDay:$('stackRestDay').value==='yes',date:new Date().toISOString(),kind:'Estimate'};
+ return {jobs:jobs.map((j,i)=>({...j,route:String.fromCharCode(65+i),area:j.name})),helper:$('stackHelper').checked,gross,commissionRate,commission,afterCommission:after,mapsKm,buffer,km,minutes:mins,traffic,efficiency:eff,fuelPrice,fuel,wearRate,wear,toll,other,costs,profit,grossKm,netKm,stops:stackRouteStops(),extraStops,handlingMinutes:handling,workMinutes:workMins,restDay:$('stackRestDay').value==='yes',date:new Date().toISOString(),kind:'Estimate'};
 }
 let editingStackIndex=null;
 function renderStackHistory(){
  const arr=settings().stackPlans||[];
- $('stackHistory').innerHTML=arr.length?arr.map((p,i)=>`<button type="button" class="job full" data-stack-index="${i}" style="text-align:left;background:transparent;border:0;width:100%;cursor:pointer"><div class="row"><strong>${new Date(p.date).toLocaleDateString()} · ${p.jobs.length} jobs · ${p.kind||'Estimate'}</strong><strong>${money(p.actual?.profit??p.profit)}</strong></div><div class="small">${(p.actual?.km??p.km).toFixed(1)} km · gross ${money(p.gross)} · toll ${money(p.actual?.toll??p.toll)} · ${p.restDay?'Rest day':'Normal day'}</div><div class="small good">Tap to reopen / update actual result</div></button>`).join(''):'No stacking plans saved.';
+ $('stackHistory').innerHTML=arr.length?arr.map((p,i)=>`<button type="button" class="job full" data-stack-index="${i}" style="text-align:left;background:transparent;border:0;width:100%;cursor:pointer"><div class="row"><strong>${new Date(p.date).toLocaleDateString()} · ${p.jobs.length} routes · ${p.kind||'Estimate'}</strong><strong>${money(p.actual?.profit??p.profit)}</strong></div><div class="small">${(p.actual?.km??p.km).toFixed(1)} km · gross ${money(p.gross)} · toll ${money(p.actual?.toll??p.toll)} · ${p.restDay?'Rest day':'Normal day'}</div><div class="small good">Tap to reopen / update actual result</div></button>`).join(''):'No stacking plans saved.';
  $('stackHistory').querySelectorAll('[data-stack-index]').forEach(btn=>btn.addEventListener('click',()=>loadStackPlan(Number(btn.dataset.stackIndex))));
 }
 function loadStackPlan(index){
  const p=(settings().stackPlans||[])[index];if(!p)return;editingStackIndex=index;
- $('stackJobs').innerHTML='';stackJobCount=0;(p.jobs||[]).forEach(j=>addStackJob(j.name,j.payout));
+ $('stackJobs').innerHTML='';stackJobCount=0;(p.jobs||[]).forEach(j=>addStackJob(j.area??j.name,j.payout));$('stackHelper').checked=!!p.helper;
  $('stackCommission').value=(p.commissionRate||0)*100;$('stackRestDay').value=p.restDay?'yes':'no';
  $('stackMapsKm').value=p.mapsKm??'';$('stackMapsMins').value=p.minutes??'';
  $('stackBuffer').value=(p.buffer||0)*100;$('stackTraffic').value=p.traffic||'mixed';
@@ -264,10 +279,10 @@ $('addStackJob').addEventListener('click',()=>addStackJob());$('openStackMaps').
 function updateActualFuelHint(){const km=Math.max(0,parseFloat($('stackActualKm').value)||0),price=Math.max(0,parseFloat($('stackFuelPrice').value)||0),traffic=$('stackTraffic').value,eff=traffic==='heavy'?8.5:(traffic==='smooth'?13:10.5);$('stackActualFuel').placeholder=km&&price?`Auto estimate: RM ${(km/eff*price).toFixed(2)} if left blank`:'Calculated automatically if left blank';}
 ['stackActualKm','stackFuelPrice','stackTraffic'].forEach(id=>$(id).addEventListener('input',updateActualFuelHint));
 
-['stackCommission','stackRestDay','stackMapsKm','stackMapsMins','stackBuffer','stackTraffic','stackFuelPrice','stackWear','stackToll' ,'stackOther'].forEach(id=>$(id).addEventListener('input',calculateStack));
+['stackHelper','stackCommission','stackRestDay','stackMapsKm','stackMapsMins','stackBuffer','stackTraffic','stackFuelPrice','stackWear','stackToll' ,'stackOther'].forEach(id=>$(id).addEventListener('input',calculateStack));
 $('saveStack').addEventListener('click',()=>{const p=calculateStack();if(!p.gross||!p.mapsKm){$('stackStatus').textContent='Enter at least one payout and the complete Maps distance before saving.';return}p.kind='Estimate';const s=settings();s.stackPlans=s.stackPlans||[];s.stackPlans.unshift(p);editingStackIndex=0;localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Route estimate saved on this device. Tap it below to reopen later.';renderStackHistory()});
 $('saveStackActual').addEventListener('click',()=>{const p=calculateStack(),akm=Math.max(0,parseFloat($('stackActualKm').value)||0),eff=p.efficiency||10.5,actualFuelInput=$('stackActualFuel').value.trim(),afuel=actualFuelInput===''?(p.fuelPrice>0?akm/eff*p.fuelPrice:NaN):Math.max(0,parseFloat(actualFuelInput)||0);if(!p.gross||!akm||!Number.isFinite(afuel)){$('stackStatus').textContent='Enter job payouts, actual odometer kilometres and a valid fuel price. Actual fuel will be calculated automatically if its field is left blank.';return}const atoll=$('stackActualToll').value===''?p.toll:Math.max(0,parseFloat($('stackActualToll').value)||0),aother=$('stackActualOther').value===''?p.other:Math.max(0,parseFloat($('stackActualOther').value)||0),awear=akm*p.wearRate,acosts=afuel+awear+atoll+aother,aprofit=p.afterCommission-acosts;p.kind='Actual';p.actual={km:akm,fuel:afuel,toll:atoll,other:aother,wear:awear,costs:acosts,profit:aprofit,netKm:aprofit/akm};const s=settings();s.stackPlans=s.stackPlans||[];if(editingStackIndex!==null&&s.stackPlans[editingStackIndex]){s.stackPlans[editingStackIndex]={...s.stackPlans[editingStackIndex],...p,kind:'Actual',actual:p.actual};}else{s.stackPlans.unshift(p);editingStackIndex=0;}localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Actual result saved against the selected estimate.';renderStackHistory()});
-$('resetStack').addEventListener('click',()=>{editingStackIndex=null;$('stackJobs').innerHTML='';stackJobCount=0;addStackJob();addStackJob();$('stackMapsKm').value='';$('stackMapsMins').value='';$('stackBuffer').value='5';$('stackCommission').value='20';$('stackRestDay').value='no';$('stackTraffic').value='mixed';$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;$('stackToll').value='';$('stackOther').value='0';['stackActualKm','stackActualFuel','stackActualToll','stackActualOther'].forEach(id=>$(id).value='');$('stackStatus').textContent='Route cleared.';calculateStack()});
+$('resetStack').addEventListener('click',()=>{editingStackIndex=null;$('stackJobs').innerHTML='';stackJobCount=0;addStackJob();addStackJob();$('stackMapsKm').value='';$('stackMapsMins').value='';$('stackBuffer').value='5';$('stackCommission').value='20';$('stackRestDay').value='no';$('stackTraffic').value='mixed';$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;$('stackToll').value='';$('stackOther').value='0';$('stackHelper').checked=false;['stackActualKm','stackActualFuel','stackActualToll','stackActualOther'].forEach(id=>$(id).value='');$('stackStatus').textContent='Route cleared.';calculateStack()});
 
 loadSettings();calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;updateActualFuelHint();renderStackHistory();calculateStack();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
