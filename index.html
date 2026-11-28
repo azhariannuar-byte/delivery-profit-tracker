@@ -34,10 +34,10 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
 <body>
 <header><div class="wrap brand"><div class="logo">📊</div><div><h1>Delivery Profit Tracker</h1><div class="sub">Know your real earnings, not just your payout.</div></div></div></header>
 <nav>
-<button class="active" data-view="calc">Job calculator</button><button data-view="stack">Route & stacking</button><button data-view="log">Job history</button><button data-view="reports">Reports</button><button data-view="settings">Vehicle & rates</button>
+<button class="active" data-view="stack">Route & stacking</button><button data-view="log">Job history</button><button data-view="reports">Reports</button><button data-view="settings">Vehicle & rates</button>
 </nav>
 <main>
-<section id="calc" class="view active">
+<section id="calc" class="view" hidden>
  <div class="hero"><div class="grid"><div class="metric"><div class="k">Estimated net profit</div><div class="v" id="heroProfit">RM 0.00</div></div><div class="metric"><div class="k">Net per round-trip km</div><div class="v" id="heroPerKm">RM 0.00</div></div></div></div>
  <div class="card">
   <h2>1. Job payout</h2>
@@ -88,7 +88,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
  </div>
 </section>
 
-<section id="stack" class="view">
+<section id="stack" class="view active">
  <div class="hero"><div class="grid"><div class="metric"><div class="k">Estimated stack net profit</div><div class="v" id="stackProfit">RM 0.00</div></div><div class="metric"><div class="k">Net profit per adjusted km</div><div class="v" id="stackNetKm">RM 0.00</div></div></div></div>
  <div class="card">
   <h2>1. Add jobs to this route</h2>
@@ -135,7 +135,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
    <div class="metric"><div class="k">Total work time</div><div class="v" id="stWorkTime">—</div></div>
   </div>
   <div id="stackVerdict" class="warn">Add jobs, route distance, fuel price and review tolls to calculate.</div>
-  <div class="tabsnote">Gross rate rules: hard floor more than RM1.00/km; preferred more than RM1.20/km, using complete route distance including the return home. Net profit deducts commission, fuel, the saved wear & maintenance rate, tolls and other costs. Extra-stop handling time uses 15 minutes per additional stop.</div>
+  <div class="tabsnote">Gross rate rules: hard floor RM0.63/km; below this, find another order. Preferred target remains RM1.20/km, using complete route distance including the return home. Net profit deducts commission, fuel, the saved wear & maintenance rate, tolls and other costs. Extra-stop handling time uses 15 minutes per additional stop.</div>
   <div class="card" style="background:#f7faf8;margin-top:12px">
    <h2>5. Record actual results after the trip</h2>
    <div class="grid">
@@ -169,7 +169,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
    <div class="field"><label>Model year</label><input value="2013" readonly></div>
    <div class="field"><label>Smooth traffic</label><input id="smoothRate" type="number" min=".1" step=".1" value="13"></div>
    <div class="field"><label>Heavy traffic</label><input id="heavyRate" type="number" min=".1" step=".1" value="8.5"></div>
-   <div class="field"><label>Hard floor (gross RM/km)</label><input id="hardFloor" type="number" min="0" step=".01" value="1"></div>
+   <div class="field"><label>Hard floor (gross RM/km)</label><input id="hardFloor" type="number" min="0" step=".01" value="0.63"></div>
    <div class="field"><label>Preferred target (gross RM/km)</label><input id="targetRate" type="number" min="0" step=".01" value="1.2"></div>
   </div>
   <div class="field"><label>Default uParcel commission (%)</label><input id="defaultCommission" type="number" min="0" max="100" step=".1" value="20"></div>
@@ -217,7 +217,7 @@ $('saveActual').addEventListener('click',()=>saveJob('Actual'));
 $('resetCalc').addEventListener('click',()=>{['payout','outKm','returnKm'].forEach(id=>$(id).value='');$('fuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('wearRate').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;['toll','parking','stops'].forEach(id=>$(id).value='0');$('platform').value='uParcel';$('commission').value=settings().vehicle?.commission??20;$('traffic').value='smooth';$('stopAllowance').value='0';calculate()});
 $('saveSettings').addEventListener('click',()=>{persistSettings();$('calcStatus').textContent='Vehicle settings saved.';$('fuelPrice').value=num('defaultFuel');$('wearRate').value=num('defaultWear');$('stackFuelPrice').value=num('defaultFuel');$('stackWear').value=num('defaultWear');calculate();calculateStack()});
 ['defaultWear','defaultFuel'].forEach(id=>$(id).addEventListener('input',syncRateFields));
-function loadSettings(){const v=settings().vehicle||{};if(v.smooth)$('smoothRate').value=v.smooth;if(v.heavy)$('heavyRate').value=v.heavy;if(v.floor!=null)$('hardFloor').value=v.floor;if(v.target!=null)$('targetRate').value=v.target;if(v.commission!=null)$('defaultCommission').value=v.commission;const savedWear=(v.wear===0.25?DEFAULT_WEAR_RATE:(v.wear??DEFAULT_WEAR_RATE));const savedFuel=v.fuel??DEFAULT_FUEL_PRICE;$('defaultWear').value=savedWear;$('defaultFuel').value=savedFuel;$('fuelPrice').value=savedFuel;$('wearRate').value=savedWear;$('commission').value=v.commission??20;const s=settings();s.vehicle={...(s.vehicle||{}),wear:savedWear,fuel:savedFuel};localStorage.setItem(KEY,JSON.stringify(s));$('stackFuelPrice').value=savedFuel;$('stackWear').value=savedWear;syncRateFields()}
+function loadSettings(){const v=settings().vehicle||{};if(v.smooth)$('smoothRate').value=v.smooth;if(v.heavy)$('heavyRate').value=v.heavy;if(v.floor!=null)$('hardFloor').value=(Number(v.floor)===1?0.63:v.floor);if(v.target!=null)$('targetRate').value=v.target;if(v.commission!=null)$('defaultCommission').value=v.commission;const savedWear=(v.wear===0.25?DEFAULT_WEAR_RATE:(v.wear??DEFAULT_WEAR_RATE));const savedFuel=v.fuel??DEFAULT_FUEL_PRICE;$('defaultWear').value=savedWear;$('defaultFuel').value=savedFuel;$('fuelPrice').value=savedFuel;$('wearRate').value=savedWear;$('commission').value=v.commission??20;const s=settings();s.vehicle={...(s.vehicle||{}),wear:savedWear,fuel:savedFuel};localStorage.setItem(KEY,JSON.stringify(s));$('stackFuelPrice').value=savedFuel;$('stackWear').value=savedWear;syncRateFields()}
 function renderJobs(){const jobs=settings().jobs||[];$('jobList').innerHTML=jobs.length?jobs.map((j,i)=>`<div class="job"><div class="row"><strong>${j.platform} · ${new Date(j.date).toLocaleDateString()}</strong><strong>${money(j.profit)}</strong></div><div class="small">${j.kind} · ${j.km.toFixed(1)} km round trip · payout ${money(j.payout)} · ${j.traffic} traffic</div></div>`).join(''):'No jobs saved yet.'}
 function renderReports(){const jobs=settings().jobs||[];const total=jobs.reduce((a,j)=>a+j.profit,0);$('reportProfit').textContent=money(total);$('reportCount').textContent=jobs.length;const rows=[['Gross payouts',jobs.reduce((a,j)=>a+j.payout,0)],['Platform commission',jobs.reduce((a,j)=>a+j.commission,0)],['Recorded costs',jobs.reduce((a,j)=>a+j.costs,0)],['Net profit (estimated)',total],['Round-trip distance',jobs.reduce((a,j)=>a+j.km,0).toFixed(1)+' km']];$('reportTable').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${typeof r[1]==='number'&&r[0]!=='Round-trip distance'?money(r[1]):r[1]}</td></tr>`).join('')}
 $('exportCsv').addEventListener('click',()=>{const jobs=settings().jobs||[];if(!jobs.length){alert('No saved jobs to export.');return}const cols=['date','platform','payout','commission','afterCommission','outKm','returnKm','km','traffic','fuelPrice','fuel','wearRate','wear','toll','parking','stops','stopCost','costs','profit','grossPer','netPer'];const csv=[cols.join(','),...jobs.map(j=>cols.map(k=>JSON.stringify(j[k]??'')).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-profit-jobs.csv';a.click();URL.revokeObjectURL(a.href)});
@@ -251,7 +251,7 @@ function calculateStack(){
  const mapsKm=Math.max(0,parseFloat($('stackMapsKm').value)||0),buffer=Math.max(0,Math.min(30,parseFloat($('stackBuffer').value)||0))/100,km=mapsKm*(1+buffer),mins=Math.max(0,parseFloat($('stackMapsMins').value)||0);
  const traffic=$('stackTraffic').value,eff=traffic==='heavy'?8.5:(traffic==='smooth'?13:10.5),fuelPrice=Math.max(0,parseFloat($('stackFuelPrice').value)||0),fuel=km/eff*fuelPrice,wearRate=Math.max(0,parseFloat($('stackWear').value)||0),wear=km*wearRate,toll=Math.max(0,parseFloat($('stackToll').value)||0),other=Math.max(0,parseFloat($('stackOther').value)||0),stops=[],extraStops=0,handling=0,workMins=mins+handling,costs=fuel+wear+toll+other,profit=after-costs,grossKm=km?gross/km:0,netKm=km?profit/km:0;
  $('stackGross').textContent='Gross: '+money(gross);$('stackProfit').textContent=money(profit);$('stackNetKm').textContent=money(netKm);$('stGross').textContent=money(gross);$('stAfter').textContent=money(after);$('stKm').textContent=km.toFixed(1);$('stFuel').textContent=fuelPrice>0?money(fuel):'Not set';$('stCosts').textContent=money(costs);$('stNetKm').textContent=money(netKm);$('stGrossKm').textContent=money(grossKm);$('stProfit').textContent=money(profit);$('stWorkTime').textContent=mins?`${Math.floor(workMins/60)}h ${workMins%60}m`:'Enter Maps time';
- let msg='';if(!gross||!mapsKm)msg='Add job payouts and the complete Google Maps distance (including the return home).';else if(grossKm<=1)msg='REJECT: combined gross payout is at or below your RM1.00/km hard floor.';else if(grossKm<=1.2)msg='CAUTION: above your hard floor, but below your preferred RM1.20/km target.';else msg='MEETS gross target: above RM1.20/km. Check net profit after every cost before accepting.';
+ const floor=num('hardFloor'),target=num('targetRate');let msg='';if(!gross||!mapsKm)msg='Add job payouts and the complete Google Maps distance (including the return home).';else if(grossKm<floor)msg=`REJECT: combined gross payout is below your RM${floor.toFixed(2)}/km hard floor. Find another order.`;else if(grossKm<target)msg=`MEETS hard floor: at least RM${floor.toFixed(2)}/km, but below your preferred RM${target.toFixed(2)}/km target. Check net profit after every cost.`;else msg=`MEETS preferred gross target: at least RM${target.toFixed(2)}/km. Check net profit after every cost before accepting.`;
  if(!fuelPrice)msg+=' Enter the current BUDI95 price; net profit is incomplete.';if(!$('stackToll').value)msg+=' Confirm tolls; do not assume toll cost is zero.';if($('stackRestDay').value==='yes')msg+=' REST-DAY FLAG: this route uses a day off. Decide whether the net profit justifies giving up the rest day.';if(fuelPrice>0&&profit<0)msg+=' Estimated net profit is negative.';
  $('stackVerdict').textContent=msg;$('stackVerdict').className=(gross&&mapsKm&&grossKm>1.2&&fuelPrice>0&&profit>0)?'pill':'warn';
  return {jobs:jobs.map((j,i)=>({...j,route:String.fromCharCode(65+i),area:j.name})),helper:$('stackHelper').checked,gross,commissionRate,commission,afterCommission:after,mapsKm,buffer,km,minutes:mins,traffic,efficiency:eff,fuelPrice,fuel,wearRate,wear,toll,other,costs,profit,grossKm,netKm,stops:stackRouteStops(),extraStops,handlingMinutes:handling,workMinutes:workMins,restDay:$('stackRestDay').value==='yes',date:new Date().toISOString(),kind:'Estimate'};
