@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d4836"><meta name="description" content="Delivery job cost and profit tracker for independent couriers.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><title>Delivery Profit Tracker</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><title>Delivery Profit Tracker v9</title>
 <style>
 :root{--g:#0d4836;--g2:#147753;--gold:#f6bd45;--bg:#f1f6f2;--card:#fff;--ink:#193229;--muted:#65756e;--line:#dce7e0;--red:#a53b32;--green:#13734f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -155,12 +155,28 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
 </section>
 
 <section id="log" class="view">
- <div class="card"><div class="row"><h2>Job history</h2><button class="secondary btn" id="exportCsv">Export CSV</button></div><div id="jobList" class="tabsnote">No jobs saved yet.</div></div>
+ <div class="card">
+  <div class="row"><h2>Job history</h2><button class="secondary btn" id="exportCsv">Export CSV</button></div>
+  <div class="field"><label for="historyMonth">Filter by month</label><input id="historyMonth" type="month"></div>
+  <div id="jobList" class="tabsnote">No jobs saved yet.</div>
+ </div>
 </section>
 <section id="reports" class="view">
- <div class="hero"><div class="grid"><div class="metric"><div class="k">Total net profit</div><div class="v" id="reportProfit">RM 0.00</div></div><div class="metric"><div class="k">Jobs recorded</div><div class="v" id="reportCount">0</div></div></div></div>
- <div class="card"><h2>Summary</h2><table><tbody id="reportTable"></tbody></table></div>
- <div class="card"><h2>Important</h2><p class="tabsnote">Reports are based on the job entries you save. Estimated jobs remain estimates until you record actual figures. This tracker does not connect to delivery platforms or bank accounts.</p></div>
+ <div class="card">
+  <div class="row"><h2>Monthly report</h2><span class="pill" id="reportPeriodLabel">MTD</span></div>
+  <div class="field"><label for="reportMonth">Select reporting month</label><input id="reportMonth" type="month"></div>
+  <p class="small">MTD = month to date. Select another month to review its full recorded results. Actual results and estimates are reported separately.</p>
+ </div>
+ <div class="hero"><div class="grid">
+  <div class="metric"><div class="k">Actual net profit · MTD</div><div class="v" id="reportActualProfit">RM 0.00</div></div>
+  <div class="metric"><div class="k">Actual routes / jobs</div><div class="v" id="reportActualCount">0</div></div>
+  <div class="metric"><div class="k">Estimated net profit</div><div class="v" id="reportEstimateProfit">RM 0.00</div></div>
+  <div class="metric"><div class="k">Estimated routes / jobs</div><div class="v" id="reportEstimateCount">0</div></div>
+ </div></div>
+ <div class="card"><h2>Actual results</h2><table><tbody id="reportActualTable"></tbody></table></div>
+ <div class="card"><h2>Estimates (not actual earnings)</h2><table><tbody id="reportEstimateTable"></tbody></table></div>
+ <div class="card"><h2>Daily net profit</h2><div id="reportDaily" class="tabsnote">No records for this month.</div></div>
+ <div class="card"><h2>Important</h2><p class="tabsnote">Reports include saved calculator jobs and saved stacking plans. An estimate is not counted as actual earnings. Stacking plans are counted once, using the actual result when one has been saved. This tracker does not connect to delivery platforms or bank accounts.</p></div>
 </section>
 <section id="settings" class="view">
  <div class="card">
@@ -222,8 +238,92 @@ $('resetCalc').addEventListener('click',()=>{['payout','outKm','returnKm'].forEa
 $('saveSettings').addEventListener('click',()=>{persistSettings();$('calcStatus').textContent='Vehicle settings saved.';$('fuelPrice').value=num('defaultFuel');$('wearRate').value=num('defaultWear');$('stackFuelPrice').value=num('defaultFuel');$('stackWear').value=num('defaultWear');calculate();calculateStack()});
 ['defaultWear','defaultFuel'].forEach(id=>$(id).addEventListener('input',syncRateFields));
 function loadSettings(){const v=settings().vehicle||{};if(v.smooth)$('smoothRate').value=v.smooth;if(v.heavy)$('heavyRate').value=v.heavy;if(v.floor!=null)$('hardFloor').value=(Number(v.floor)===1?0.63:v.floor);if(v.target!=null)$('targetRate').value=v.target;if(v.commission!=null)$('defaultCommission').value=v.commission;const savedWear=(v.wear===0.25?DEFAULT_WEAR_RATE:(v.wear??DEFAULT_WEAR_RATE));const savedFuel=v.fuel??DEFAULT_FUEL_PRICE;$('defaultWear').value=savedWear;$('defaultFuel').value=savedFuel;$('fuelPrice').value=savedFuel;$('wearRate').value=savedWear;$('commission').value=v.commission??20;const s=settings();s.vehicle={...(s.vehicle||{}),wear:savedWear,fuel:savedFuel};localStorage.setItem(KEY,JSON.stringify(s));$('stackFuelPrice').value=savedFuel;$('stackWear').value=savedWear;syncRateFields()}
-function renderJobs(){const jobs=settings().jobs||[];$('jobList').innerHTML=jobs.length?jobs.map((j,i)=>`<div class="job"><div class="row"><strong>${j.platform} · ${new Date(j.date).toLocaleDateString()}</strong><strong>${money(j.profit)}</strong></div><div class="small">${j.kind} · ${j.km.toFixed(1)} km round trip · payout ${money(j.payout)} · ${j.traffic} traffic</div></div>`).join(''):'No jobs saved yet.'}
-function renderReports(){const jobs=settings().jobs||[];const total=jobs.reduce((a,j)=>a+j.profit,0);$('reportProfit').textContent=money(total);$('reportCount').textContent=jobs.length;const rows=[['Gross payouts',jobs.reduce((a,j)=>a+j.payout,0)],['Platform commission',jobs.reduce((a,j)=>a+j.commission,0)],['Recorded costs',jobs.reduce((a,j)=>a+j.costs,0)],['Net profit (estimated)',total],['Round-trip distance',jobs.reduce((a,j)=>a+j.km,0).toFixed(1)+' km']];$('reportTable').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${typeof r[1]==='number'&&r[0]!=='Round-trip distance'?money(r[1]):r[1]}</td></tr>`).join('')}
+function dateKey(value){
+ const raw=String(value||'').slice(0,10);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+ const d=new Date(value);if(Number.isNaN(d.getTime()))return '';
+ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function prettyDate(value){
+ const key=dateKey(value);if(!key)return 'Date not set';
+ const [y,m,d]=key.split('-').map(Number);
+ return new Date(y,m-1,d).toLocaleDateString('en-MY',{day:'2-digit',month:'short',year:'numeric'});
+}
+function monthKey(value){return dateKey(value).slice(0,7)}
+function reportRecords(){
+ const s=settings(),records=[];
+ (s.jobs||[]).forEach((j,i)=>records.push({
+  id:'job-'+i,date:j.date,platform:j.platform||'Delivery job',kind:j.kind||'Estimate',
+  payout:Number(j.payout)||0,commission:Number(j.commission)||0,
+  costs:Number(j.costs)||0,km:Number(j.km)||0,profit:Number(j.profit)||0,
+  source:'Calculator job'
+ }));
+ (s.stackPlans||[]).forEach((p,i)=>{
+  const actual=p.actual&&typeof p.actual==='object'?p.actual:null;
+  const isActual=!!actual||p.kind==='Actual';
+  const km=Number(actual?.km??p.km)||0;
+  const fuel=Number(actual?.fuel??p.fuel)||0;
+  const wear=Number(actual?.wear??p.wear)||0;
+  const toll=Number(actual?.toll??p.toll)||0;
+  const other=Number(actual?.other??p.other)||0;
+  const costs=Number(actual?.costs??(isActual?(fuel+wear+toll+other):p.costs))||0;
+  const profit=Number(actual?.profit??p.profit)||0;
+  records.push({
+   id:'stack-'+i,date:p.date,platform:'Stacked route',kind:isActual?'Actual':'Estimate',
+   payout:Number(p.gross)||0,commission:Number(p.commission)||0,
+   costs,km,profit,source:`${(p.jobs||[]).length} route(s)`
+  });
+ });
+ return records.filter(r=>dateKey(r.date));
+}
+function renderJobs(){
+ const month=$('historyMonth')?.value||'';
+ const jobs=reportRecords().filter(j=>!month||monthKey(j.date)===month)
+  .sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
+ $('jobList').innerHTML=jobs.length?jobs.map(j=>`<div class="job">
+  <div class="row"><strong>${prettyDate(j.date)} · ${j.platform}</strong><strong>${money(j.profit)}</strong></div>
+  <div class="small">${j.kind} · ${j.source} · ${j.km.toFixed(1)} km · gross ${money(j.payout)}</div>
+ </div>`).join(''):'No records for this month.';
+}
+function reportSummary(records){
+ return {
+  count:records.length,
+  gross:records.reduce((a,r)=>a+r.payout,0),
+  commission:records.reduce((a,r)=>a+r.commission,0),
+  costs:records.reduce((a,r)=>a+r.costs,0),
+  net:records.reduce((a,r)=>a+r.profit,0),
+  km:records.reduce((a,r)=>a+r.km,0)
+ };
+}
+function summaryRows(s){
+ return [
+  ['Jobs / routes recorded',String(s.count)],
+  ['Gross payouts',money(s.gross)],
+  ['Platform commission',money(s.commission)],
+  ['Operating costs',money(s.costs)],
+  ['Net profit',money(s.net)],
+  ['Total distance',s.km.toFixed(1)+' km'],
+  ['Average net profit / km',money(s.km?s.net/s.km:0)]
+ ];
+}
+function renderReports(){
+ const month=$('reportMonth')?.value||localDateInputValue().slice(0,7);
+ const today=localDateInputValue();const records=reportRecords().filter(r=>monthKey(r.date)===month&&(month!==today.slice(0,7)||dateKey(r.date)<=today));
+ const actual=records.filter(r=>r.kind==='Actual');
+ const estimates=records.filter(r=>r.kind!=='Actual');
+ const a=reportSummary(actual),e=reportSummary(estimates);
+ const [year,mon]=month.split('-').map(Number);
+ const label=new Date(year,mon-1,1).toLocaleDateString('en-MY',{month:'long',year:'numeric'});
+ $('reportPeriodLabel').textContent=month===localDateInputValue().slice(0,7)?'MTD':label;
+ $('reportActualProfit').textContent=money(a.net);$('reportActualCount').textContent=a.count;
+ $('reportEstimateProfit').textContent=money(e.net);$('reportEstimateCount').textContent=e.count;
+ $('reportActualTable').innerHTML=summaryRows(a).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+ $('reportEstimateTable').innerHTML=summaryRows(e).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+ const byDay={};
+ actual.forEach(r=>{const d=dateKey(r.date);byDay[d]=(byDay[d]||0)+r.profit});
+ const days=Object.keys(byDay).sort();
+ $('reportDaily').innerHTML=days.length?days.map(d=>`<div class="row job"><span>${prettyDate(d)}</span><strong>${money(byDay[d])}</strong></div>`).join(''):'No actual records for this month.';
+}
 $('exportCsv').addEventListener('click',()=>{const jobs=settings().jobs||[];if(!jobs.length){alert('No saved jobs to export.');return}const cols=['date','platform','payout','commission','afterCommission','outKm','returnKm','km','traffic','fuelPrice','fuel','wearRate','wear','toll','parking','stops','stopCost','costs','profit','grossPer','netPer'];const csv=[cols.join(','),...jobs.map(j=>cols.map(k=>JSON.stringify(j[k]??'')).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-profit-jobs.csv';a.click();URL.revokeObjectURL(a.href)});
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='log')renderJobs();if(b.dataset.view==='reports')renderReports();if(b.dataset.view==='stack')renderStackHistory()}));
 
@@ -290,6 +390,6 @@ $('saveStack').addEventListener('click',()=>{const p=calculateStack();if(!p.gros
 $('saveStackActual').addEventListener('click',()=>{const p=calculateStack(),akm=Math.max(0,parseFloat($('stackActualKm').value)||0),eff=p.efficiency||10.5,actualFuelInput=$('stackActualFuel').value.trim(),afuel=actualFuelInput===''?(p.fuelPrice>0?akm/eff*p.fuelPrice:NaN):Math.max(0,parseFloat(actualFuelInput)||0);if(!p.gross||!akm||!Number.isFinite(afuel)){$('stackStatus').textContent='Enter job payouts, actual odometer kilometres and a valid fuel price. Actual fuel will be calculated automatically if its field is left blank.';return}const atoll=$('stackActualToll').value===''?p.toll:Math.max(0,parseFloat($('stackActualToll').value)||0),aother=$('stackActualOther').value===''?p.other:Math.max(0,parseFloat($('stackActualOther').value)||0),awear=akm*p.wearRate,acosts=afuel+awear+atoll+aother,aprofit=p.afterCommission-acosts;p.kind='Actual';p.actual={km:akm,fuel:afuel,toll:atoll,other:aother,wear:awear,costs:acosts,profit:aprofit,netKm:aprofit/akm};const s=settings();s.stackPlans=s.stackPlans||[];if(editingStackIndex!==null&&s.stackPlans[editingStackIndex]){s.stackPlans[editingStackIndex]={...s.stackPlans[editingStackIndex],...p,kind:'Actual',actual:p.actual};}else{s.stackPlans.unshift(p);editingStackIndex=0;}localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Actual result saved against the selected estimate.';renderStackHistory()});
 $('resetStack').addEventListener('click',()=>{editingStackIndex=null;$('stackDate').value=localDateInputValue();$('stackJobs').innerHTML='';stackJobCount=0;addStackJob();addStackJob();$('stackMapsKm').value='';setDurationInputs(0);$('stackBuffer').value='5';$('stackCommission').value='20';$('stackRestDay').value='no';$('stackTraffic').value='mixed';$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;$('stackToll').value='';$('stackOther').value='0';$('stackHelper').checked=false;['stackActualKm','stackActualFuel','stackActualToll','stackActualOther'].forEach(id=>$(id).value='');$('stackStatus').textContent='Route cleared.';calculateStack()});
 
-loadSettings();$('stackDate').value=localDateInputValue();calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;updateActualFuelHint();renderStackHistory();calculateStack();
+loadSettings();$('stackDate').value=localDateInputValue();$('historyMonth').value=localDateInputValue().slice(0,7);$('reportMonth').value=localDateInputValue().slice(0,7);$('historyMonth').addEventListener('change',renderJobs);$('reportMonth').addEventListener('change',renderReports);calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;updateActualFuelHint();renderStackHistory();calculateStack();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
