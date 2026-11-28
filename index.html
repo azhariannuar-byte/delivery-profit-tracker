@@ -156,7 +156,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
 
 <section id="log" class="view">
  <div class="card">
-  <div class="row"><h2>Job history</h2><button class="secondary btn" id="exportCsv">Export CSV</button></div>
+  <div class="row"><h2>Job history · Completed only</h2><button class="secondary btn" id="exportCsv">Export CSV</button></div>
   <div class="field"><label for="historyMonth">Filter by month</label><input id="historyMonth" type="month"></div>
   <div id="jobList" class="tabsnote">No jobs saved yet.</div>
  </div>
@@ -165,18 +165,15 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
  <div class="card">
   <div class="row"><h2>Monthly report</h2><span class="pill" id="reportPeriodLabel">MTD</span></div>
   <div class="field"><label for="reportMonth">Select reporting month</label><input id="reportMonth" type="month"></div>
-  <p class="small">MTD = month to date. Select another month to review its full recorded results. Actual results and estimates are reported separately.</p>
+  <p class="small">MTD = month to date. Only completed actual results are included. Estimates remain in Route &amp; Stacking for planning and are excluded from history and reports.</p>
  </div>
  <div class="hero"><div class="grid">
   <div class="metric"><div class="k">Actual net profit · MTD</div><div class="v" id="reportActualProfit">RM 0.00</div></div>
   <div class="metric"><div class="k">Actual routes / jobs</div><div class="v" id="reportActualCount">0</div></div>
-  <div class="metric"><div class="k">Estimated net profit</div><div class="v" id="reportEstimateProfit">RM 0.00</div></div>
-  <div class="metric"><div class="k">Estimated routes / jobs</div><div class="v" id="reportEstimateCount">0</div></div>
  </div></div>
  <div class="card"><h2>Actual results</h2><table><tbody id="reportActualTable"></tbody></table></div>
- <div class="card"><h2>Estimates (not actual earnings)</h2><table><tbody id="reportEstimateTable"></tbody></table></div>
  <div class="card"><h2>Daily net profit</h2><div id="reportDaily" class="tabsnote">No records for this month.</div></div>
- <div class="card"><h2>Important</h2><p class="tabsnote">Reports include saved calculator jobs and saved stacking plans. An estimate is not counted as actual earnings. Stacking plans are counted once, using the actual result when one has been saved. This tracker does not connect to delivery platforms or bank accounts.</p></div>
+ <div class="card"><h2>Important</h2><p class="tabsnote">Reports include completed actual results only. Uncompleted route estimates remain available in Route &amp; Stacking and are not included in Job History or Reports. This tracker does not connect to delivery platforms or bank accounts.</p></div>
 </section>
 <section id="settings" class="view">
  <div class="card">
@@ -274,7 +271,7 @@ function reportRecords(){
    costs,km,profit,source:`${(p.jobs||[]).length} route(s)`
   });
  });
- return records.filter(r=>dateKey(r.date));
+ return records.filter(r=>dateKey(r.date)&&r.kind==='Actual');
 }
 function renderJobs(){
  const month=$('historyMonth')?.value||'';
@@ -308,21 +305,19 @@ function summaryRows(s){
 }
 function renderReports(){
  const month=$('reportMonth')?.value||localDateInputValue().slice(0,7);
- const today=localDateInputValue();const records=reportRecords().filter(r=>monthKey(r.date)===month&&(month!==today.slice(0,7)||dateKey(r.date)<=today));
- const actual=records.filter(r=>r.kind==='Actual');
- const estimates=records.filter(r=>r.kind!=='Actual');
- const a=reportSummary(actual),e=reportSummary(estimates);
+ const today=localDateInputValue();
+ const actual=reportRecords().filter(r=>monthKey(r.date)===month&&(month!==today.slice(0,7)||dateKey(r.date)<=today));
+ const a=reportSummary(actual);
  const [year,mon]=month.split('-').map(Number);
  const label=new Date(year,mon-1,1).toLocaleDateString('en-MY',{month:'long',year:'numeric'});
- $('reportPeriodLabel').textContent=month===localDateInputValue().slice(0,7)?'MTD':label;
- $('reportActualProfit').textContent=money(a.net);$('reportActualCount').textContent=a.count;
- $('reportEstimateProfit').textContent=money(e.net);$('reportEstimateCount').textContent=e.count;
+ $('reportPeriodLabel').textContent=month===today.slice(0,7)?'MTD':label;
+ $('reportActualProfit').textContent=money(a.net);
+ $('reportActualCount').textContent=a.count;
  $('reportActualTable').innerHTML=summaryRows(a).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
- $('reportEstimateTable').innerHTML=summaryRows(e).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
  const byDay={};
  actual.forEach(r=>{const d=dateKey(r.date);byDay[d]=(byDay[d]||0)+r.profit});
  const days=Object.keys(byDay).sort();
- $('reportDaily').innerHTML=days.length?days.map(d=>`<div class="row job"><span>${prettyDate(d)}</span><strong>${money(byDay[d])}</strong></div>`).join(''):'No actual records for this month.';
+ $('reportDaily').innerHTML=days.length?days.map(d=>`<div class="row job"><span>${prettyDate(d)}</span><strong>${money(byDay[d])}</strong></div>`).join(''):'No completed actual records for this month.';
 }
 $('exportCsv').addEventListener('click',()=>{const jobs=settings().jobs||[];if(!jobs.length){alert('No saved jobs to export.');return}const cols=['date','platform','payout','commission','afterCommission','outKm','returnKm','km','traffic','fuelPrice','fuel','wearRate','wear','toll','parking','stops','stopCost','costs','profit','grossPer','netPer'];const csv=[cols.join(','),...jobs.map(j=>cols.map(k=>JSON.stringify(j[k]??'')).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delivery-profit-jobs.csv';a.click();URL.revokeObjectURL(a.href)});
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='log')renderJobs();if(b.dataset.view==='reports')renderReports();if(b.dataset.view==='stack')renderStackHistory()}));
