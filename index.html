@@ -151,7 +151,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
   <button class="secondary btn full" id="resetStack">Clear route</button>
   <div id="stackStatus" class="small" aria-live="polite"></div>
  </div>
- <div class="card"><h2>Saved stacking plans</h2><div id="stackHistory" class="tabsnote">No stacking plans saved.</div></div>
+ <div class="card"><div class="row"><h2>Saved stacking plans</h2><button type="button" class="secondary btn" id="deleteAllStackPlans">Delete all</button></div><div id="stackHistory" class="tabsnote">No stacking plans saved.</div></div>
 </section>
 
 <section id="log" class="view">
@@ -358,11 +358,43 @@ function calculateStack(){
  return {jobs:jobs.map((j,i)=>({...j,route:String.fromCharCode(65+i),area:j.name})),helper:$('stackHelper').checked,gross,commissionRate,commission,afterCommission:after,mapsKm,buffer,km,minutes:mins,traffic,efficiency:eff,fuelPrice,fuel,wearRate,wear,toll,other,costs,profit,grossKm,netKm,stops:stackRouteStops(),extraStops,handlingMinutes:handling,workMinutes:workMins,restDay:$('stackRestDay').value==='yes',date:($('stackDate').value||localDateInputValue()),kind:'Estimate'};
 }
 let editingStackIndex=null;
+
 function renderStackHistory(){
  const arr=settings().stackPlans||[];
- $('stackHistory').innerHTML=arr.length?arr.map((p,i)=>`<button type="button" class="job full" data-stack-index="${i}" style="text-align:left;background:transparent;border:0;width:100%;cursor:pointer"><div class="row"><strong>${displayPlanDate(p.date)} · ${p.jobs.length} routes · ${p.kind||'Estimate'}</strong><strong>${money(p.actual?.profit??p.profit)}</strong></div><div class="small">${(p.actual?.km??p.km).toFixed(1)} km · gross ${money(p.gross)} · toll ${money(p.actual?.toll??p.toll)} · ${p.restDay?'Rest day':'Normal day'}</div><div class="small good">Tap to reopen / update actual result</div></button>`).join(''):'No stacking plans saved.';
- $('stackHistory').querySelectorAll('[data-stack-index]').forEach(btn=>btn.addEventListener('click',()=>loadStackPlan(Number(btn.dataset.stackIndex))));
+ const host=$('stackHistory');
+ host.innerHTML=arr.length?arr.map((p,i)=>`<div class="job full" style="margin:8px 0;padding:10px">
+  <button type="button" class="stack-open" data-stack-index="${i}" style="text-align:left;background:transparent;border:0;width:100%;cursor:pointer;padding:0;color:inherit">
+   <div class="row"><strong>${displayPlanDate(p.date)} · ${p.jobs.length} routes · ${p.kind||'Estimate'}</strong><strong>${money(p.actual?.profit??p.profit)}</strong></div>
+   <div class="small">${(p.actual?.km??p.km).toFixed(1)} km · gross ${money(p.gross)} · toll ${money(p.actual?.toll??p.toll)} · ${p.restDay?'Rest day':'Normal day'}</div>
+   <div class="small good">Tap to reopen / update actual result</div>
+  </button>
+  <div class="row" style="margin-top:8px;gap:8px">
+   <button type="button" class="secondary btn stack-delete" data-stack-index="${i}" style="flex:1">Delete this plan</button>
+  </div>
+ </div>`).join(''):'No stacking plans saved.';
+ host.querySelectorAll('.stack-open').forEach(btn=>btn.addEventListener('click',()=>loadStackPlan(Number(btn.dataset.stackIndex))));
+ host.querySelectorAll('.stack-delete').forEach(btn=>btn.addEventListener('click',()=>{
+  const index=Number(btn.dataset.stackIndex),plans=settings().stackPlans||[],plan=plans[index];
+  if(!plan)return;
+  if(!confirm(`Delete this ${plan.kind||'saved'} plan dated ${displayPlanDate(plan.date)}? This cannot be undone.`))return;
+  const s=settings();s.stackPlans.splice(index,1);localStorage.setItem(KEY,JSON.stringify(s));
+  if(editingStackIndex===index)editingStackIndex=null;
+  else if(editingStackIndex!==null&&editingStackIndex>index)editingStackIndex--;
+  $('stackStatus').textContent='Saved stacking plan deleted.';
+  renderStackHistory();renderReports();
+ }));
 }
+
+
+$('deleteAllStackPlans').addEventListener('click',()=>{
+ const s=settings(),count=(s.stackPlans||[]).length;
+ if(!count){$('stackStatus').textContent='No saved stacking plans to delete.';return;}
+ if(!confirm(`Delete all ${count} saved stacking plans? Job history and reports will not be deleted.`))return;
+ s.stackPlans=[];localStorage.setItem(KEY,JSON.stringify(s));editingStackIndex=null;
+ $('stackStatus').textContent='All saved stacking plans deleted. Job history and reports were kept.';
+ renderStackHistory();renderReports();
+});
+
 function loadStackPlan(index){
  const p=(settings().stackPlans||[])[index];if(!p)return;editingStackIndex=index;
  $('stackJobs').innerHTML='';stackJobCount=0;(p.jobs||[]).forEach(j=>addStackJob(j.area??j.name,j.payout));$('stackDate').value=String(p.date||localDateInputValue()).slice(0,10);$('stackHelper').checked=!!p.helper;
