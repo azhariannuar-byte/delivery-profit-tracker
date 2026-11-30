@@ -172,6 +172,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
   <div class="metric"><div class="k">Actual routes / jobs</div><div class="v" id="reportActualCount">0</div></div>
  </div></div>
  <div class="card"><h2>Actual results</h2><table><tbody id="reportActualTable"></tbody></table></div>
+ <div class="card"><h2>Copy / import backup</h2><p class="tabsnote">Move your saved jobs, stacking plans, vehicle settings and active draft between iPhone and Android.</p><div class="grid"><button type="button" class="secondary btn" id="copyBackupReport">Copy Backup</button><button type="button" class="secondary btn" id="importBackupReport">Import Backup</button></div><div class="small" id="backupStatusReport" aria-live="polite"></div></div>
  <div class="card"><h2>Daily net profit</h2><div id="reportDaily" class="tabsnote">No records for this month.</div></div>
  <div class="card"><h2>Important</h2><p class="tabsnote">Reports include completed actual results only. Uncompleted route estimates remain available in Route &amp; Stacking and are not included in Job History or Reports. This tracker does not connect to delivery platforms or bank accounts.</p></div>
 </section>
@@ -192,6 +193,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;p
   <button class="primary full" id="saveSettings">Save vehicle settings</button>
   <div class="muted">Defaults: BUDI RON95 RM1.99/L and wear & maintenance RM0.10/km. You can change these rates and save them here.</div>
  </div>
+ <div class="card"><h2>Device backup / sync</h2><p class="tabsnote">Copy a backup on one device, then paste and import it on the other device. Import replaces the saved tracker data on this device.</p><div class="grid"><button type="button" class="secondary btn" id="copyBackupSettings">Copy Backup</button><button type="button" class="secondary btn" id="importBackupSettings">Import Backup</button></div><div class="small" id="backupStatusSettings" aria-live="polite"></div></div>
  <div class="card"><h2>Calculation method</h2>
   <p class="tabsnote" id="formulaNote">Round-trip km = delivery distance + empty return distance. Fuel = round-trip km ÷ selected km/L × fuel price. Commission = gross payout × commission rate. Wear provision = round-trip km × saved wear & maintenance rate. Estimated net profit = payout after commission − fuel − wear provision − toll − parking/other − any manually entered extra-stop allowance.</p>
   <p class="tabsnote">Extra stops: 15 minutes handling time each. Extra-stop payment allowance defaults to RM0.00 because no helper payment is assumed. Enter an amount manually only when you actually pay someone or incur an extra stop-related cost. A job that meets the gross RM/km threshold can still have low or negative net profit.</p>
@@ -248,11 +250,12 @@ function prettyDate(value){
 }
 function monthKey(value){return dateKey(value).slice(0,7)}
 function reportRecords(){
- const s=settings(),records=[];
+ const s=settings(),records=[];let migratedCosts=false;
  (s.jobs||[]).forEach((j,i)=>records.push({
   id:'job-'+i,date:j.date,platform:j.platform||'Delivery job',kind:j.kind||'Estimate',
   payout:Number(j.payout)||0,commission:Number(j.commission)||0,
   costs:Number(j.costs)||0,km:Number(j.km)||0,profit:Number(j.profit)||0,
+  fuelCost:Number(j.fuel)||0,wearCost:Number(j.wear)||0,tollCost:Number(j.toll)||0,
   source:'Calculator job'
  }));
  (s.stackPlans||[]).forEach((p,i)=>{
@@ -265,12 +268,27 @@ function reportRecords(){
   const other=Number(actual?.other??p.other)||0;
   const costs=Number(actual?.costs??(isActual?(fuel+wear+toll+other):p.costs))||0;
   const profit=Number(actual?.profit??p.profit)||0;
+  let fuelCost=Number(actual?.fuelCost??actual?.fuel??p.fuelCost??p.fuel);
+  let wearCost=Number(actual?.wearCost??actual?.wear??p.wearCost??p.wear);
+  let tollCost=Number(actual?.tollCost??actual?.toll??p.tollCost??p.toll);
+  if(isActual&&(!Number.isFinite(fuelCost)||!Number.isFinite(wearCost)||!Number.isFinite(tollCost))){
+   wearCost=Number.isFinite(wearCost)?wearCost:km*(Number(p.wearRate)||DEFAULT_WEAR_RATE);
+   tollCost=Number.isFinite(tollCost)?tollCost:0;
+   fuelCost=Number.isFinite(fuelCost)?fuelCost:costs-wearCost-tollCost;
+   p.actual=p.actual&&typeof p.actual==='object'?p.actual:{};
+   p.actual.fuelCost=fuelCost;p.actual.wearCost=wearCost;p.actual.tollCost=tollCost;
+   p.actual.fuel=p.actual.fuel??fuelCost;p.actual.wear=p.actual.wear??wearCost;p.actual.toll=p.actual.toll??tollCost;
+   migratedCosts=true;
+  }
   records.push({
    id:'stack-'+i,date:p.date,platform:'Stacked route',kind:isActual?'Actual':'Estimate',
    payout:Number(p.gross)||0,commission:Number(p.commission)||0,
-   costs,km,profit,source:`${(p.jobs||[]).length} route(s)`
+   costs,km,profit,fuelCost:Number.isFinite(fuelCost)?fuelCost:0,
+   wearCost:Number.isFinite(wearCost)?wearCost:0,tollCost:Number.isFinite(tollCost)?tollCost:0,
+   source:`${(p.jobs||[]).length} route(s)`
   });
  });
+ if(migratedCosts)localStorage.setItem(KEY,JSON.stringify(s));
  return records.filter(r=>dateKey(r.date)&&r.kind==='Actual');
 }
 function renderJobs(){
@@ -288,6 +306,9 @@ function reportSummary(records){
   gross:records.reduce((a,r)=>a+r.payout,0),
   commission:records.reduce((a,r)=>a+r.commission,0),
   costs:records.reduce((a,r)=>a+r.costs,0),
+  fuelCost:records.reduce((a,r)=>a+(r.fuelCost||0),0),
+  wearCost:records.reduce((a,r)=>a+(r.wearCost||0),0),
+  tollCost:records.reduce((a,r)=>a+(r.tollCost||0),0),
   net:records.reduce((a,r)=>a+r.profit,0),
   km:records.reduce((a,r)=>a+r.km,0)
  };
@@ -298,6 +319,9 @@ function summaryRows(s){
   ['Gross payouts',money(s.gross)],
   ['Platform commission',money(s.commission)],
   ['Operating costs',money(s.costs)],
+  ['Fuel MTD',money(s.fuelCost||0)],
+  ['Wear & Tear MTD',money(s.wearCost||0)],
+  ['Tolls MTD',money(s.tollCost||0)],
   ['Net profit',money(s.net)],
   ['Total distance',s.km.toFixed(1)+' km'],
   ['Average net profit / km',money(s.km?s.net/s.km:0)]
@@ -414,9 +438,83 @@ function updateActualFuelHint(){const km=Math.max(0,parseFloat($('stackActualKm'
 
 ['stackHelper','stackCommission','stackRestDay','stackMapsKm','stackMapsHours','stackMapsMinutes','stackBuffer','stackTraffic','stackFuelPrice','stackWear','stackToll' ,'stackOther'].forEach(id=>$(id).addEventListener('input',calculateStack));
 $('saveStack').addEventListener('click',()=>{const p=calculateStack();if(!p.gross||!p.mapsKm){$('stackStatus').textContent='Enter at least one payout and the complete Maps distance before saving.';return}p.kind='Estimate';const s=settings();s.stackPlans=s.stackPlans||[];s.stackPlans.unshift(p);editingStackIndex=0;localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Route estimate saved on this device. Tap it below to reopen later.';renderStackHistory()});
-$('saveStackActual').addEventListener('click',()=>{const p=calculateStack(),akm=Math.max(0,parseFloat($('stackActualKm').value)||0),eff=p.efficiency||10.5,actualFuelInput=$('stackActualFuel').value.trim(),afuel=actualFuelInput===''?(p.fuelPrice>0?akm/eff*p.fuelPrice:NaN):Math.max(0,parseFloat(actualFuelInput)||0);if(!p.gross||!akm||!Number.isFinite(afuel)){$('stackStatus').textContent='Enter job payouts, actual odometer kilometres and a valid fuel price. Actual fuel will be calculated automatically if its field is left blank.';return}const atoll=$('stackActualToll').value===''?p.toll:Math.max(0,parseFloat($('stackActualToll').value)||0),aother=$('stackActualOther').value===''?p.other:Math.max(0,parseFloat($('stackActualOther').value)||0),awear=akm*p.wearRate,acosts=afuel+awear+atoll+aother,aprofit=p.afterCommission-acosts;p.kind='Actual';p.actual={km:akm,fuel:afuel,toll:atoll,other:aother,wear:awear,costs:acosts,profit:aprofit,netKm:aprofit/akm};const s=settings();s.stackPlans=s.stackPlans||[];if(editingStackIndex!==null&&s.stackPlans[editingStackIndex]){s.stackPlans[editingStackIndex]={...s.stackPlans[editingStackIndex],...p,kind:'Actual',actual:p.actual};}else{s.stackPlans.unshift(p);editingStackIndex=0;}localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Actual result saved against the selected estimate.';renderStackHistory()});
+$('saveStackActual').addEventListener('click',()=>{const p=calculateStack(),akm=Math.max(0,parseFloat($('stackActualKm').value)||0),eff=p.efficiency||10.5,actualFuelInput=$('stackActualFuel').value.trim(),afuel=actualFuelInput===''?(p.fuelPrice>0?akm/eff*p.fuelPrice:NaN):Math.max(0,parseFloat(actualFuelInput)||0);if(!p.gross||!akm||!Number.isFinite(afuel)){$('stackStatus').textContent='Enter job payouts, actual odometer kilometres and a valid fuel price. Actual fuel will be calculated automatically if its field is left blank.';return}const atoll=$('stackActualToll').value===''?p.toll:Math.max(0,parseFloat($('stackActualToll').value)||0),aother=$('stackActualOther').value===''?p.other:Math.max(0,parseFloat($('stackActualOther').value)||0),awear=akm*p.wearRate,acosts=afuel+awear+atoll+aother,aprofit=p.afterCommission-acosts;p.kind='Actual';p.actual={km:akm,fuel:afuel,toll:atoll,other:aother,wear:awear,fuelCost:afuel,wearCost:awear,tollCost:atoll,costs:acosts,profit:aprofit,netKm:aprofit/akm};const s=settings();s.stackPlans=s.stackPlans||[];if(editingStackIndex!==null&&s.stackPlans[editingStackIndex]){s.stackPlans[editingStackIndex]={...s.stackPlans[editingStackIndex],...p,kind:'Actual',actual:p.actual};}else{s.stackPlans.unshift(p);editingStackIndex=0;}localStorage.setItem(KEY,JSON.stringify(s));$('stackStatus').textContent='Actual result saved against the selected estimate.';renderStackHistory()});
 $('resetStack').addEventListener('click',()=>{editingStackIndex=null;$('stackDate').value=localDateInputValue();$('stackJobs').innerHTML='';stackJobCount=0;addStackJob();addStackJob();$('stackMapsKm').value='';setDurationInputs(0);$('stackBuffer').value='5';$('stackCommission').value='20';$('stackRestDay').value='no';$('stackTraffic').value='mixed';$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;$('stackToll').value='';$('stackOther').value='0';$('stackHelper').checked=false;['stackActualKm','stackActualFuel','stackActualToll','stackActualOther'].forEach(id=>$(id).value='');$('stackStatus').textContent='Route cleared.';calculateStack()});
 
-loadSettings();$('stackDate').value=localDateInputValue();$('historyMonth').value=localDateInputValue().slice(0,7);$('reportMonth').value=localDateInputValue().slice(0,7);$('historyMonth').addEventListener('change',renderJobs);$('reportMonth').addEventListener('change',renderReports);calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;updateActualFuelHint();renderStackHistory();calculateStack();
+
+// Permanent active-form draft. Separate from saved trip history and service-worker caches.
+const ACTIVE_DRAFT_KEY='profit_tracker_active_draft_v1';
+function collectActiveDraft(){
+ const fields={};
+ document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>{
+  if(el.type==='checkbox'||el.type==='radio')fields[el.id]={type:el.type,value:el.checked};
+  else fields[el.id]={type:el.tagName.toLowerCase(),value:el.value};
+ });
+ return {version:1,savedAt:new Date().toISOString(),fields,
+  stackJobs:[...document.querySelectorAll('.stack-job')].map(el=>({
+   payout:el.querySelector('.sj-payout')?.value??'',
+   name:el.querySelector('.sj-name')?.value??''
+  })),activeView:document.querySelector('.view.active')?.id||'stack'};
+}
+function saveActiveDraft(){
+ try{localStorage.setItem(ACTIVE_DRAFT_KEY,JSON.stringify(collectActiveDraft()));}
+ catch(e){const status=$('stackStatus');if(status)status.textContent='Draft auto-save unavailable: browser storage is full or blocked.';}
+}
+function restoreActiveDraft(){
+ let draft;try{draft=JSON.parse(localStorage.getItem(ACTIVE_DRAFT_KEY)||'null');}catch(e){return false;}
+ if(!draft||!draft.fields)return false;
+ Object.entries(draft.fields).forEach(([id,item])=>{
+  const el=$(id);if(!el||!item)return;
+  if(item.type==='checkbox'||item.type==='radio')el.checked=!!item.value;
+  else el.value=item.value??'';
+ });
+ if(Array.isArray(draft.stackJobs)&&draft.stackJobs.length){
+  $('stackJobs').innerHTML='';stackJobCount=0;
+  draft.stackJobs.forEach(j=>addStackJob(j.name,j.payout));
+ }
+ if(draft.activeView){
+  const nav=document.querySelector(`[data-view="${draft.activeView}"]`);
+  if(nav)nav.click();
+ }
+ return true;
+}
+document.addEventListener('input',saveActiveDraft,true);
+document.addEventListener('change',saveActiveDraft,true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveActiveDraft();});
+window.addEventListener('pagehide',saveActiveDraft);
+function makeBackupObject(){
+ return {app:'Delivery Profit Tracker',backupVersion:1,createdAt:new Date().toISOString(),
+  settings:settings(),activeDraft:localStorage.getItem(ACTIVE_DRAFT_KEY)||null};
+}
+async function copyTrackerBackup(statusId){
+ const text=JSON.stringify(makeBackupObject());
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(text);
+  else throw new Error('Clipboard API unavailable');
+  $(statusId).textContent='Backup copied. Paste it into Import Backup on your other device.';
+ }catch(e){
+  const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  const ok=document.execCommand('copy');ta.remove();
+  $(statusId).textContent=ok?'Backup copied. Paste it into Import Backup on your other device.':'Copy failed. Allow clipboard access and try again.';
+ }
+}
+function importTrackerBackup(statusId){
+ const raw=prompt('Paste the complete Delivery Profit Tracker backup JSON here:');
+ if(raw===null)return;
+ try{
+  const data=JSON.parse(raw);
+  if(data.app!=='Delivery Profit Tracker'||!data.settings||typeof data.settings!=='object')throw new Error('This is not a valid Delivery Profit Tracker backup.');
+  if(!confirm('Import this backup? It will replace the saved jobs, stacking plans and vehicle settings on this device.'))return;
+  localStorage.setItem(KEY,JSON.stringify(data.settings));
+  if(typeof data.activeDraft==='string')localStorage.setItem(ACTIVE_DRAFT_KEY,data.activeDraft);
+  else localStorage.removeItem(ACTIVE_DRAFT_KEY);
+  $(statusId).textContent='Backup imported. Reloading tracker…';
+  location.reload();
+ }catch(e){$(statusId).textContent='Import failed: '+e.message;}
+}
+[['copyBackupReport','backupStatusReport'],['copyBackupSettings','backupStatusSettings']].forEach(([id,status])=>$(id).addEventListener('click',()=>copyTrackerBackup(status)));
+[['importBackupReport','backupStatusReport'],['importBackupSettings','backupStatusSettings']].forEach(([id,status])=>$(id).addEventListener('click',()=>importTrackerBackup(status)));
+
+loadSettings();$('stackDate').value=localDateInputValue();$('historyMonth').value=localDateInputValue().slice(0,7);$('reportMonth').value=localDateInputValue().slice(0,7);$('historyMonth').addEventListener('change',renderJobs);$('reportMonth').addEventListener('change',renderReports);calculate();renderJobs();renderReports();addStackJob();addStackJob();$('stackFuelPrice').value=settings().vehicle?.fuel??DEFAULT_FUEL_PRICE;$('stackWear').value=settings().vehicle?.wear??DEFAULT_WEAR_RATE;restoreActiveDraft();updateActualFuelHint();renderStackHistory();calculate();calculateStack();saveActiveDraft();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
